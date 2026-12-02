@@ -1,0 +1,122 @@
+# iOS derleyip TestFlight'a yükler. Elle başlatılır:
+# GitHub > Actions > "iOS TestFlight" > Run workflow
+#
+# Gerekli repo ayarları (Settings > Secrets and variables > Actions):
+#   Secrets:
+#     APP_STORE_CONNECT_ISSUER_ID       App Store Connect API Issuer ID
+#     APP_STORE_CONNECT_KEY_IDENTIFIER  App Store Connect API Key ID
+#     APP_STORE_CONNECT_PRIVATE_KEY     .p8 dosyasının tüm içeriği
+#     CERTIFICATE_PRIVATE_KEY           Dağıtım sertifikası için RSA anahtarı
+#     ENV_JSON                          env/example.json biçiminde ayarlar (boş olabilir)
+#
+# İmzalama: codemagic-cli-tools (açık kaynak komut satırı aracı; Codemagic
+# hizmeti KULLANILMAZ). Sertifika ve profil yoksa API ile oluşturulur,
+# varsa aynı CERTIFICATE_PRIVATE_KEY ile yeniden kullanılır.
+name: iOS TestFlight
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ios-testflight
+  cancel-in-progress: false
+
+env:
+  BUNDLE_ID: com.secpos.app
+
+jobs:
+  ios:
+    name: Derle + TestFlight'a yükle
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+      APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
+      APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+      CERTIFICATE_PRIVATE_KEY: ${{ secrets.CERTIFICATE_PRIVATE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Ön kontrol
+        run: |
+          if [ ! -d ios ]; then
+            echo "ios/ klasörü yok. Önce 'Platform klasörleri (tek sefer)' işini çalıştırın."
+            exit 1
+          fi
+          for v in APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_KEY_IDENTIFIER APP_STORE_CONNECT_PRIVATE_KEY CERTIFICATE_PRIVATE_KEY; do
+            if [ -z "${!v}" ]; then echo "Eksik secret: $v"; exit 1; fi
+          done
+
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: İmza araçları
+        run: python -m pip install codemagic-cli-tools
+
+      - name: Ortam dosyası (env/ci.json)
+        env:
+          ENV_JSON: ${{ secrets.ENV_JSON }}
+        run: |
+          if [ -n "$ENV_JSON" ]; then
+            printf '%s' "$ENV_JSON" > env/ci.json
+          else
+            cp env/example.json env/ci.json
+          fi
+
+      - name: Paketler, analiz, test
+        run: |
+          flutter pub get
+          flutter analyze --no-fatal-infos
+          flutter test
+
+      - name: Şifreleme beyanı (yalnız HTTPS; TestFlight sorusunu atlar)
+        run: |
+          PLIST=ios/Runner/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :ITSAppUsesNonExemptEncryption false" "$PLIST" 2>/dev/null \
+            || /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" "$PLIST"
+
+      - name: Sertifika ve profil
+        run: |
+          keychain initialize
+          app-store-connect fetch-signing-files "$BUNDLE_ID" \
+            --type IOS_APP_STORE \
+            --certificate-key=@env:CERTIFICATE_PRIVATE_KEY \
+            --create
+          keychain add-certificates
+          xcode-project use-profiles
+
+      - name: IPA derle
+        run: |
+          flutter build ipa --release \
+            --build-number=${{ github.run_number }} \
+            --dart-define-from-file=env/ci.json \
+            --export-options-plist="$HOME/export_options.plist"
+
+      - name: TestFlight'a yükle
+        run: |
+          IPA=$(find build/ios/ipa -name "*.ipa" | head -n 1)
+          echo "Yükleniyor: $IPA"
+          app-store-connect publish --path "$IPA"
+
+      - name: IPA'yı sakla
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sec-pos-ios-${{ github.run_number }}
+          path: build/ios/ipa/*.ipa
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Anahtar zincirini temizle
+        if: always()
+        run: keychain use-login || true

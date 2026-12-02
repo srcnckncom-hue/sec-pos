@@ -59,14 +59,14 @@ Kafe ve restoranlar için **QR menü + garson çağırma + adisyon (masa, sipari
 - **Çevrimdışı**: cihazda yerel veritabanı (drift / SQLite önerisi), işlem kuyruğu, çakışma kuralı (sunucu sırası esas).
 - **Para hesapları kuruş cinsinden tam sayı** (ondalık hatası olmasın).
 - **Bildirim**: Firebase Cloud Messaging (garsona "hazır", kasaya "hesap istendi").
-- **CI**: GitHub Actions (analyze + test) + **Codemagic** (iOS TestFlight + Android Play iç test).
+- **CI**: yalnız **GitHub Actions** (Codemagic kullanılmıyor, 02.12.2026 kararı). Her push'ta analiz + test; iOS derleme macOS makinesinde, imzalama `codemagic-cli-tools` (açık kaynak araç) + App Store Connect API anahtarıyla, TestFlight'a otomatik yükleme. Android Play iç test de Actions'ta yapılacak.
 - Gizli anahtarlar repoya girmez; `--dart-define-from-file`, CI secrets.
 
 ## 7. Veri modeli (taslak)
 `businesses` · `staff (rol, pin_hash)` · `areas` · `tables` · `menu_categories` · `menu_items (fiyat_kurus, dil çevirileri)` · `item_options` · `orders (masa, garson, durum)` · `order_items (ürün, adet, seçenek, istasyon: mutfak/bar, durum)` · `payments (tür, tutar_kurus)` · `table_calls (garson_cagir / hesap)` · `audit_log (iptal, indirim, ikram; kim, ne zaman)` · `day_closings`
 
 ## 8. Adım planı (Rehber'deki gibi adım adım)
-1. Repo, Flutter iskeleti, CI (GitHub Actions + Codemagic iOS/Android), tasarım sistemi.
+1. Repo, Flutter iskeleti, CI (GitHub Actions: analiz/test, iOS TestFlight, sonra Android), tasarım sistemi.
 2. Supabase şeması + RLS + işletme/personel/PIN girişi.
 3. Menü yönetimi (patron) + çok dilli QR menü (web).
 4. Masa planı + garson siparişi.

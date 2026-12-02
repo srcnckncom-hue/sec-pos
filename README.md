@@ -18,7 +18,7 @@ Proje belgesi: [`docs/MASA_ERDEK_BASLANGIC.md`](docs/MASA_ERDEK_BASLANGIC.md)
 | `env/example.json` | Ayar şablonu. Gerçek `env/*.json` dosyaları repoya girmez |
 | `.github/workflows/ci.yml` | Her push'ta analiz + test |
 | `.github/workflows/bootstrap-platforms.yml` | Tek seferlik: android/ ve ios/ klasörlerini üretir |
-| `codemagic.yaml` | iOS TestFlight + Android Play iç test |
+| `.github/workflows/ios-testflight.yml` | iOS derle + TestFlight'a yükle (elle başlatılır) |
 
 ## Yerelde çalıştırma (Flutter kuruluysa)
 
@@ -27,17 +27,17 @@ flutter pub get
 flutter run --dart-define-from-file=env/example.json
 ```
 
-## Codemagic kurulumu
+## iOS TestFlight (GitHub Actions)
 
-Ayrıntılı adımlar ayrı bir talimatla verilecek. `codemagic.yaml` şu adları bekler:
+GitHub > Actions > **iOS TestFlight** > Run workflow.
+Repo **Settings > Secrets and variables > Actions** altında şu secret'lar olmalı:
 
-| Codemagic'teki ad | Ne |
+| Secret | Ne |
 |---|---|
-| Integration `SEC POS ASC` | App Store Connect API anahtarı |
-| iOS signing | `com.secpos.app` için App Store sertifikası + profil |
-| Android keystore `secpos_upload` | Play yükleme anahtarı |
-| Group `google_play` → `GCLOUD_SERVICE_ACCOUNT_CREDENTIALS` | Play servis hesabı JSON'u |
-| Group `secpos_env` → `ENV_JSON` | `env/example.json` biçiminde gerçek ayarlar (boşsa örnek kullanılır) |
-| `APP_STORE_APPLE_ID` (codemagic.yaml içinde TODO) | App Store Connect'teki uygulamanın Apple ID numarası |
+| `APP_STORE_CONNECT_ISSUER_ID` | App Store Connect API Issuer ID |
+| `APP_STORE_CONNECT_KEY_IDENTIFIER` | App Store Connect API Key ID |
+| `APP_STORE_CONNECT_PRIVATE_KEY` | `.p8` dosyasının tüm içeriği |
+| `CERTIFICATE_PRIVATE_KEY` | Dağıtım sertifikası RSA anahtarı (`ssh-keygen` ile üretilir) |
+| `ENV_JSON` | `env/example.json` biçiminde gerçek ayarlar (boş olabilir) |
 
-Not: Google Play'e **ilk** AAB elle yüklenmelidir; sonrasını Codemagic yapar.
+Build numarası GitHub çalıştırma numarasıdır, her derlemede artar.
