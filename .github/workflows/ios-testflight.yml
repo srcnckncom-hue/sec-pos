@@ -27,7 +27,7 @@ env:
 jobs:
   ios:
     name: Derle + TestFlight'a yükle
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     timeout-minutes: 60
     env:
       APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}

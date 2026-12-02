@@ -4,6 +4,8 @@ analyzer:
   exclude:
     - build/**
     - supabase/**
+    - android/**
+    - ios/**
 
 linter:
   rules:
