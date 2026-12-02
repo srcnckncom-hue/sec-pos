@@ -1,0 +1,97 @@
+# Masa Erdek: Proje Başlangıç Belgesi
+
+> Bu belge yeni projenin ilk bilgisidir. Erdek Şehir Rehberi'nden **ayrı** bir projedir.
+> Claude, her yeni sohbette önce bu belgeyi okur. Kararlar değiştikçe belge güncellenir.
+> Tarih: 02.12.2026
+
+---
+
+## 1. Ürün tek cümlede
+Kafe ve restoranlar için **QR menü + garson çağırma + adisyon (masa, sipariş, mutfak, hesap)** sistemi.
+İşletme **aylık ve sezonluk** ücret öder. Biz satışa aracılık etmeyiz, komisyon almayız; yazılım satarız.
+İlk müşteriler Erdek'te, sonra diğer ilçeler.
+
+## 2. Kimler kullanacak (roller)
+| Rol | Cihaz | Ne yapar |
+|---|---|---|
+| **Patron / yönetici** | Telefon, tablet | Menü ve fiyat, personel, raporlar, uzaktan anlık ciro |
+| **Kasa** | Tablet (yatay) | Masa planı, hesap kapatma, ödeme, hesap bölme, gün sonu |
+| **Garson** | Telefon | Masaya sipariş, çağrıları görme, "hazır" bildirimi |
+| **Mutfak / bar** | Tablet veya fiş yazıcı | Gelen siparişler, "hazırlanıyor / hazır" |
+| **Müşteri** | Kendi telefonu, **uygulama indirmeden** | QR → çok dilli menü, garson çağır, hesap iste, (ileride) sipariş |
+
+## 3. Platformlar
+- **İşletme uygulaması:** Flutter, **iOS + Android** (telefon + tablet), rollere göre ekran değişir. Tek uygulama.
+- **Müşteri QR menüsü:** web sayfası (Flutter Web ya da hafif bir web sayfası, 1. adımda karar verilecek). Hızlı açılmalı, uygulama indirtmemeli.
+- **Mağazalar:** App Store (mevcut Apple geliştirici hesabı) + Google Play (**Play Console hesabı gerekir**).
+
+## 4. İlk sürüm (MVP) kapsamı
+**Var:**
+1. İşletme kaydı, personel ve roller (PIN ile hızlı giriş).
+2. Menü: kategori, ürün, fiyat, fotoğraf, seçenekler (porsiyon, ekstra), stokta yok işareti.
+3. Çok dilli QR menü (TR, EN, RU, DE; otomatik çeviri bir kere yapılır, saklanır, elle düzeltilebilir).
+4. Masa planı (salon, bahçe gibi bölümler), masa durumları.
+5. Garson siparişi → mutfak/bar ekranına ayrı ayrı düşer → "hazır" bildirimi.
+6. QR'dan **garson çağır** ve **hesap iste**.
+7. Hesap: ürün ekle/çıkar, ikram, indirim, iptal (kim yaptı kaydıyla), masa taşıma/birleştirme, hesap bölme (eşit / ürün ürün).
+8. Ödeme kaydı: nakit, kart, karışık, bahşiş.
+9. Gün sonu raporu: ciro, ödeme türleri, garson bazında, iptaller.
+10. **İnternet kesilse de çalışır**: siparişler cihazda tutulur, internet gelince eşitlenir.
+
+**Yok (sonraki aşamalar):**
+- Müşterinin QR'dan kendisinin sipariş vermesi (2. aşama)
+- Stok ve reçete, patron uzaktan ekranı, kampanya, müdavim mesajları (2. aşama)
+- Ağ fiş yazıcısı (ESC/POS) (2. aşama)
+- Özel entegratör ile e-Adisyon / e-Arşiv, yazar kasa (YN ÖKC) entegrasyonu (3. aşama)
+- Erdek Şehir Rehberi'nde "Yeme-İçme" bağlantısı (3. aşama)
+- Online ödeme: **yok** (aracılık yapmıyoruz)
+
+## 5. Yasal çerçeve (uydurma yok, teyit edilecek)
+- Bizim adisyon kaydımız işletmenin **iç takip** kaydıdır. Resmi fiş işletmenin **yazar kasasından** kesilir.
+- e-Adisyon: GİB, hasılata göre bildirimle zorunlu kılabiliyor. Dahil olmak için "Özel Entegratör" ya da "Doğrudan Entegrasyon" yöntemi gerekiyor. **Biz entegratör olmayacağız**; 3. aşamada lisanslı bir entegratörün API'sine bağlanacağız.
+- 593 sıra no.lu VUK Genel Tebliği (Mayıs 2026): e-Belgeler YN ÖKC üzerinden düzenlenebilecek. 3. aşamada yazar kasa entegrasyonu için incelenecek.
+- **Mali müşavir teyidi:** 1. aşama bitmeden "iç adisyon + yazar kasa fişi" modelinin uygun olduğu teyit edilecek.
+- **KVKK:** personel adı/PIN, müşteri verisi tutulmaz (QR anonim). Aydınlatma metni + gizlilik politikası gerekir.
+
+## 6. Teknik kararlar (öneri, 1. adımda kesinleşir)
+- **Flutter** (Rehber ile aynı sürüm hattı: 3.50 / Dart 3.14), **Riverpod 3**.
+- **Supabase**: yeni ve ayrı proje. Çok işletmeli yapı: her tabloda `business_id`, satır düzeyi güvenlik (RLS) ile her işletme yalnız kendi verisini görür. Canlı masa ve sipariş durumu için **Realtime**.
+- **Çevrimdışı**: cihazda yerel veritabanı (drift / SQLite önerisi), işlem kuyruğu, çakışma kuralı (sunucu sırası esas).
+- **Para hesapları kuruş cinsinden tam sayı** (ondalık hatası olmasın).
+- **Bildirim**: Firebase Cloud Messaging (garsona "hazır", kasaya "hesap istendi").
+- **CI**: GitHub Actions (analyze + test) + **Codemagic** (iOS TestFlight + Android Play iç test).
+- Gizli anahtarlar repoya girmez; `--dart-define-from-file`, CI secrets.
+
+## 7. Veri modeli (taslak)
+`businesses` · `staff (rol, pin_hash)` · `areas` · `tables` · `menu_categories` · `menu_items (fiyat_kurus, dil çevirileri)` · `item_options` · `orders (masa, garson, durum)` · `order_items (ürün, adet, seçenek, istasyon: mutfak/bar, durum)` · `payments (tür, tutar_kurus)` · `table_calls (garson_cagir / hesap)` · `audit_log (iptal, indirim, ikram; kim, ne zaman)` · `day_closings`
+
+## 8. Adım planı (Rehber'deki gibi adım adım)
+1. Repo, Flutter iskeleti, CI (GitHub Actions + Codemagic iOS/Android), tasarım sistemi.
+2. Supabase şeması + RLS + işletme/personel/PIN girişi.
+3. Menü yönetimi (patron) + çok dilli QR menü (web).
+4. Masa planı + garson siparişi.
+5. Mutfak/bar ekranı + Realtime + "hazır" bildirimi.
+6. Hesap, ödeme, hesap bölme, iptal/indirim kaydı.
+7. Garson çağır / hesap iste (QR) + FCM.
+8. Çevrimdışı çalışma + eşitleme.
+9. Gün sonu raporu.
+10. Pilot işletmede deneme → düzeltmeler → App Store + Google Play.
+
+## 9. Çalışma düzeni
+- Kullanıcı Windows + GitHub Desktop kullanıyor; Mac yok, iOS derlemeleri CI'da.
+- Claude değişiklikleri **zip** olarak verir; kullanıcı repo klasörüne açar, commit + push eder.
+- Talimatlar **adım adım ve kısa**; tam tıklama yolu verilir. Apple ve Google panelleri **İngilizce**, anlatım **Türkçe**.
+- Emin olunmayan veri/tasarım uydurulmaz; sorulur ya da TODO olarak işaretlenir.
+- Gizli bilgiler sohbete yazılmaz.
+
+## 10. Kararlar (02.12.2026)
+- **Uygulama adı: SEC POS** (proje çalışma adı "Masa Erdek" belgede kalabilir; mağaza adı SEC POS).
+- **Paket kimliği:** `com.secpos.app` (iOS + Android).
+- **GitHub repo:** `sec-pos` (private). Dart paket adı: `sec_pos`.
+- **Google Play Console:** hesap **var**.
+- **Tasarım:** Rehber'den ayrı, **yeni kimlik** (renk + font 1. adımda önerilecek).
+
+## 11. Hâlâ beklenen bilgiler
+1. **Pilot işletme**: ilk 1–2 kafe/restoran; masa sayısı, mutfak/bar ayrı mı, fiş yazıcısı var mı?
+2. "SEC POS" adının App Store / Google Play'de ve marka olarak boşta olduğu kontrol edilecek.
+3. Tasarım: renk paleti ve font önerisi onayı (1. adımda sunuldu).

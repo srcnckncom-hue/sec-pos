@@ -1,0 +1,57 @@
+# TEK SEFERLİK: android/ ve ios/ klasörlerini oluşturur, paket kimliğini
+# (com.secpos.app) ve uygulama adını (SEC POS) ayarlar, repoya geri yazar.
+# Windows'ta Flutter kurulu olmasa da çalışır.
+# GitHub > Actions > "Platform klasörleri (tek sefer)" > Run workflow
+name: Platform klasörleri (tek sefer)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  bootstrap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Zaten var mı?
+        run: |
+          if [ -d android ] || [ -d ios ]; then
+            echo "android/ veya ios/ zaten var. Bu iş yalnız bir kez çalışır."
+            exit 1
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: flutter create (eksik dosyaları üretir, mevcutlara dokunmaz)
+        run: flutter create --org com.secpos --project-name sec_pos --platforms android,ios .
+
+      - name: Paket kimliği, ad ve Android imza ayarı
+        run: python3 tool/bootstrap_platforms.py
+
+      - name: Doğrulama (analiz, test, Android debug derleme)
+        run: |
+          flutter pub get
+          flutter analyze --no-fatal-infos
+          flutter test
+          flutter build apk --debug
+
+      - name: Repoya yaz
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git status --short
+          git commit -m "Android ve iOS platform klasörleri (com.secpos.app, SEC POS)"
+          git push

@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze-test:
+    name: Analiz + test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      # TODO: Rehber'de sabit bir Flutter sürümü kullanılıyorsa
+      # channel yerine flutter-version ile aynı sürüm yazılacak.
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Flutter sürümü
+        run: flutter --version
+
+      - name: Paketler
+        run: flutter pub get
+
+      - name: Analiz
+        run: flutter analyze --no-fatal-infos
+
+      - name: Testler
+        run: flutter test
