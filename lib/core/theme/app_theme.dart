@@ -18,7 +18,7 @@ abstract final class AppTheme {
         ? base.copyWith(
             primary: AppColors.primary,
             onPrimary: Colors.white,
-            primaryContainer: const Color(0xFFFFE7C7),
+            primaryContainer: const Color(0xFFCFF5FB),
             onPrimaryContainer: AppColors.ink,
             secondary: AppColors.blue,
             onSecondary: Colors.white,

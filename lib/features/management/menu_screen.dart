@@ -32,7 +32,7 @@ class MenuScreen extends ConsumerWidget {
     String? parentId,
     int nextOrder = 0,
   }) async {
-    final result = await showDialog<_CategoryEdit>(
+    final result = await showAppSheet<_CategoryEdit>(
       context: context,
       builder: (_) => _CategoryDialog(
         category: category,
@@ -93,7 +93,7 @@ class MenuScreen extends ConsumerWidget {
     MenuItem? item,
     int nextOrder = 0,
   }) async {
-    final result = await showDialog<_ItemEdit>(
+    final result = await showAppSheet<_ItemEdit>(
       context: context,
       builder: (_) => _ItemDialog(
         item: item,
@@ -142,6 +142,21 @@ class MenuScreen extends ConsumerWidget {
     if (ok) _reload(ref);
   }
 
+  Future<void> _sort<T>(
+    BuildContext context,
+    WidgetRef ref, {
+    required String title,
+    required String table,
+    required List<T> items,
+    required String Function(T) id,
+    required String Function(T) label,
+  }) async {
+    final ids = await showReorderSheet<T>(context, title: title, items: items, id: id, label: label);
+    if (ids == null || !context.mounted) return;
+    final ok = await runAction(context, () => saveSortOrder(table, ids), success: 'Sıralama kaydedildi');
+    if (ok) _reload(ref);
+  }
+
   Future<void> _toggleAvailable(BuildContext context, WidgetRef ref, MenuItem item, bool value) async {
     final ok = await runAction(context, () async {
       await supabase.from('menu_items').update({'available': value}).eq('id', item.id);
@@ -154,8 +169,30 @@ class MenuScreen extends ConsumerWidget {
     final categories = ref.watch(menuCategoriesProvider);
     final items = ref.watch(menuItemsProvider);
 
+    final all = categories.value ?? const <MenuCategory>[];
+    final allIds = {for (final c in all) c.id};
+    final rootList = all.where((c) => c.parentId == null || !allIds.contains(c.parentId)).toList();
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Kategoriler ve ürünler')),
+      appBar: AppBar(
+        title: const Text('Kategoriler ve ürünler'),
+        actions: [
+          if (rootList.length > 1)
+            IconButton(
+              tooltip: 'Kategorileri sırala',
+              icon: const Icon(Icons.swap_vert_rounded),
+              onPressed: () => _sort<MenuCategory>(
+                context,
+                ref,
+                title: 'Kategorileri sırala',
+                table: 'menu_categories',
+                items: rootList,
+                id: (c) => c.id,
+                label: (c) => c.name,
+              ),
+            ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _editCategory(
           context,
@@ -214,6 +251,28 @@ class MenuScreen extends ConsumerWidget {
               onEditItem: (item) =>
                   _editItem(context, ref, categories: all, categoryId: category.id, item: item),
               onToggleItem: (item, value) => _toggleAvailable(context, ref, item, value),
+              onSortItems: categoryItems.length > 1
+                  ? () => _sort<MenuItem>(
+                        context,
+                        ref,
+                        title: '${category.name}: ürünleri sırala',
+                        table: 'menu_items',
+                        items: categoryItems,
+                        id: (i) => i.id,
+                        label: (i) => i.name,
+                      )
+                  : null,
+              onSortChildren: children.length > 1
+                  ? () => _sort<MenuCategory>(
+                        context,
+                        ref,
+                        title: '${category.name}: alt kategorileri sırala',
+                        table: 'menu_categories',
+                        items: children,
+                        id: (c) => c.id,
+                        label: (c) => c.name,
+                      )
+                  : null,
               children: [for (final child in children) section(child, depth + 1)],
             );
           }
@@ -245,6 +304,8 @@ class _CategorySection extends StatelessWidget {
     required this.onAddItem,
     required this.onEditItem,
     required this.onToggleItem,
+    required this.onSortItems,
+    required this.onSortChildren,
     required this.children,
   });
 
@@ -257,6 +318,8 @@ class _CategorySection extends StatelessWidget {
   final VoidCallback onAddItem;
   final void Function(MenuItem item) onEditItem;
   final void Function(MenuItem item, bool value) onToggleItem;
+  final VoidCallback? onSortItems;
+  final VoidCallback? onSortChildren;
   final List<Widget> children;
 
   @override
@@ -343,6 +406,18 @@ class _CategorySection extends StatelessWidget {
                     onPressed: onAddSub,
                     icon: const Icon(Icons.subdirectory_arrow_right),
                     label: const Text('Alt kategori ekle'),
+                  ),
+                if (onSortItems != null)
+                  TextButton.icon(
+                    onPressed: onSortItems,
+                    icon: const Icon(Icons.swap_vert_rounded),
+                    label: const Text('Ürünleri sırala'),
+                  ),
+                if (onSortChildren != null)
+                  TextButton.icon(
+                    onPressed: onSortChildren,
+                    icon: const Icon(Icons.swap_vert_rounded),
+                    label: const Text('Alt kategorileri sırala'),
                   ),
               ],
             ),
@@ -480,7 +555,7 @@ class _CategoryDialogState extends State<_CategoryDialog> {
     // Üst kategori olabilecekler: kendisi ve alt kategoriler hariç ana kategoriler.
     final parents = widget.all.where((c) => c.parentId == null && c.id != selfId).toList();
 
-    return AlertDialog(
+    return AppSheet(
       title: Text(widget.category == null ? 'Kategori ekle' : 'Kategoriyi düzenle'),
       content: SingleChildScrollView(
         child: Column(
@@ -616,7 +691,7 @@ class _ItemDialogState extends State<_ItemDialog> {
       return parent == null ? c.name : '${parent.name} › ${c.name}';
     }
 
-    return AlertDialog(
+    return AppSheet(
       title: Text(widget.item == null ? 'Ürün ekle' : 'Ürünü düzenle'),
       content: SingleChildScrollView(
         child: Column(

@@ -46,3 +46,17 @@ bool isValidUsername(String username) =>
 /// Aramada büyük/küçük harf ve Türkçe karakter farkını yok sayar:
 /// "ŞİŞE" ile "sise" eşleşir.
 String foldForSearch(String input) => _ascii(input.trim());
+
+/// Doğal sıralama: "Masa 2" < "Masa 10" (sayılar sayı olarak karşılaştırılır).
+int naturalCompare(String a, String b) {
+  final pattern = RegExp(r'(\d+)|(\D+)');
+  final pa = pattern.allMatches(foldForSearch(a)).map((m) => m.group(0)!).toList();
+  final pb = pattern.allMatches(foldForSearch(b)).map((m) => m.group(0)!).toList();
+  for (var i = 0; i < pa.length && i < pb.length; i++) {
+    final na = int.tryParse(pa[i]);
+    final nb = int.tryParse(pb[i]);
+    final c = na != null && nb != null ? na.compareTo(nb) : pa[i].compareTo(pb[i]);
+    if (c != 0) return c;
+  }
+  return pa.length.compareTo(pb.length);
+}

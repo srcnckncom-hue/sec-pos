@@ -63,7 +63,7 @@ class AdminScreen extends ConsumerWidget {
   const AdminScreen({super.key});
 
   Future<void> _create(BuildContext context, WidgetRef ref) async {
-    final result = await showDialog<Map<String, dynamic>>(
+    final result = await showAppSheet<Map<String, dynamic>>(
       context: context,
       builder: (_) => const _NewBusinessDialog(),
     );
@@ -118,7 +118,7 @@ class AdminScreen extends ConsumerWidget {
 
     if (action.startsWith('password:')) {
       final username = action.substring('password:'.length);
-      final password = await showDialog<String>(
+      final password = await showAppSheet<String>(
         context: context,
         builder: (_) => _PasswordDialog(username: username),
       );
@@ -240,7 +240,7 @@ class _NewBusinessDialogState extends State<_NewBusinessDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return AppSheet(
       title: const Text('İşletme ekle'),
       content: SingleChildScrollView(
         child: Form(
@@ -338,7 +338,7 @@ class _PasswordDialogState extends State<_PasswordDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return AppSheet(
       title: Text('@${widget.username} yeni şifre'),
       content: TextField(
         controller: _password,

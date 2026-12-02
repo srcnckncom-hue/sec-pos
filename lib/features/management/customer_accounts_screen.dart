@@ -16,7 +16,7 @@ class CustomerAccountsScreen extends ConsumerWidget {
   const CustomerAccountsScreen({super.key});
 
   Future<void> _edit(BuildContext context, WidgetRef ref, {CustomerAccount? account}) async {
-    final result = await showDialog<_AccountEdit>(
+    final result = await showAppSheet<_AccountEdit>(
       context: context,
       builder: (_) => _AccountDialog(account: account),
     );
@@ -115,7 +115,7 @@ class _AccountDetailScreen extends ConsumerWidget {
   final String accountId;
 
   Future<void> _collect(BuildContext context, WidgetRef ref, CustomerAccount account) async {
-    final result = await showDialog<(int, String)>(
+    final result = await showAppSheet<(int, String)>(
       context: context,
       builder: (_) => _CollectDialog(balanceKurus: account.balanceKurus),
     );
@@ -258,7 +258,7 @@ class _CollectDialogState extends State<_CollectDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return AppSheet(
       title: const Text('Tahsilat al'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -330,7 +330,7 @@ class _AccountDialogState extends State<_AccountDialog> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return AlertDialog(
+    return AppSheet(
       title: Text(widget.account == null ? 'Cari ekle' : 'Cariyi düzenle'),
       content: SingleChildScrollView(
         child: Column(

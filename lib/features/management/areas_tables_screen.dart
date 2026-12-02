@@ -71,7 +71,7 @@ class AreasTablesScreen extends ConsumerWidget {
     Area area,
     int existingCount,
   ) async {
-    final result = await showDialog<_NewTables>(
+    final result = await showAppSheet<_NewTables>(
       context: context,
       builder: (_) => _AddTablesDialog(areaName: area.name, startNumber: existingCount + 1),
     );
@@ -99,7 +99,7 @@ class AreasTablesScreen extends ConsumerWidget {
     List<Area> areas,
     DiningTable table,
   ) async {
-    final result = await showDialog<_TableEdit>(
+    final result = await showAppSheet<_TableEdit>(
       context: context,
       builder: (_) => _EditTableDialog(table: table, areas: areas),
     );
@@ -305,7 +305,7 @@ class _AddTablesDialogState extends State<_AddTablesDialog> {
           }()
         : _prefix.text.trim();
 
-    return AlertDialog(
+    return AppSheet(
       title: Text('${widget.areaName}: masa ekle'),
       content: SingleChildScrollView(
         child: Column(
@@ -410,7 +410,7 @@ class _EditTableDialogState extends State<_EditTableDialog> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return AlertDialog(
+    return AppSheet(
       title: const Text('Masayı düzenle'),
       content: SingleChildScrollView(
         child: Column(

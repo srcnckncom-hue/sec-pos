@@ -1,0 +1,202 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/supabase/supabase.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_spacing.dart';
+import '../../core/widgets/dialogs.dart';
+import '../auth/session.dart';
+import '../management/areas_tables_screen.dart';
+import '../management/customer_accounts_screen.dart';
+import '../management/menu_screen.dart';
+import '../management/payment_methods_screen.dart';
+import '../management/staff_screen.dart';
+
+/// Sol menü > Ayarlar: alttan açılan ızgara. Henüz yapılmamış bölümler
+/// "Yakında" olarak görünür.
+Future<void> showSettingsSheet(BuildContext context) {
+  return showAppSheet<void>(context: context, builder: (_) => const _SettingsSheet());
+}
+
+class _Item {
+  const _Item(this.label, this.icon, [this.open]);
+
+  final String label;
+  final IconData icon;
+
+  /// null ise "Yakında".
+  final void Function(BuildContext context, WidgetRef ref)? open;
+}
+
+void _push(BuildContext context, Widget screen) {
+  final navigator = Navigator.of(context);
+  navigator
+    ..pop()
+    ..push(MaterialPageRoute<void>(builder: (_) => screen));
+}
+
+Future<void> _editBusiness(BuildContext context, WidgetRef ref) async {
+  final session = ref.read(staffSessionProvider).value;
+  if (session == null) return;
+  final name = await nameDialog(
+    context,
+    title: 'İşletme ayarları',
+    label: 'İşletme adı',
+    initial: session.businessName,
+  );
+  if (name == null || !context.mounted) return;
+  final ok = await runAction(
+    context,
+    () async {
+      await supabase.from('businesses').update({'name': name}).eq('id', session.businessId);
+    },
+    success: 'İşletme adı kaydedildi',
+  );
+  if (ok) ref.invalidate(staffSessionProvider);
+}
+
+final List<_Item> _items = [
+  const _Item('Aboneliğim', Icons.schedule_rounded),
+  _Item('İşletme Ayarları', Icons.apartment_rounded, (c, r) => _editBusiness(c, r)),
+  const _Item('Abonelik Faturaları', Icons.receipt_long_rounded),
+  const _Item('Genel Ayarlar', Icons.notifications_rounded),
+  const _Item('Adisyonda Döviz', Icons.currency_exchange_rounded),
+  const _Item('Yazıcılar', Icons.print_rounded),
+  _Item('Ürünler', Icons.inventory_2_rounded, (c, _) => _push(c, const MenuScreen())),
+  _Item('Ödeme Yöntemleri', Icons.credit_card_rounded, (c, _) => _push(c, const PaymentMethodsScreen())),
+  _Item('Çalışanlar - Kullanıcılar', Icons.groups_rounded, (c, _) => _push(c, const StaffScreen())),
+  _Item('Oturma Düzeni', Icons.grid_view_rounded, (c, _) => _push(c, const AreasTablesScreen())),
+  _Item('Cari Hesaplar', Icons.account_balance_wallet_rounded,
+      (c, _) => _push(c, const CustomerAccountsScreen())),
+  const _Item('Kampanyalar', Icons.sell_rounded),
+  const _Item('Tedarikçiler - Reçete Malzemeler', Icons.local_shipping_rounded),
+  const _Item('Ek Ekran Ayarları', Icons.desktop_windows_rounded),
+  const _Item('Entegrasyon', Icons.extension_rounded),
+  const _Item('Eklentiler', Icons.power_rounded),
+];
+
+class _SettingsSheet extends ConsumerWidget {
+  const _SettingsSheet();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.88),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(AppSpacing.xl, 0, AppSpacing.lg, AppSpacing.md),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Ayarlar',
+                    style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                ),
+                SheetCloseButton(onPressed: () => Navigator.of(context).pop()),
+              ],
+            ),
+          ),
+          Flexible(
+            child: GridView.builder(
+              shrinkWrap: true,
+              padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 0, AppSpacing.lg, AppSpacing.xl),
+              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: 180,
+                mainAxisSpacing: AppSpacing.md,
+                crossAxisSpacing: AppSpacing.md,
+                childAspectRatio: 0.95,
+              ),
+              itemCount: _items.length,
+              itemBuilder: (context, index) => _Tile(item: _items[index]),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Tile extends ConsumerStatefulWidget {
+  const _Tile({required this.item});
+
+  final _Item item;
+
+  @override
+  ConsumerState<_Tile> createState() => _TileState();
+}
+
+class _TileState extends ConsumerState<_Tile> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final item = widget.item;
+    final enabled = item.open != null;
+    final active = _pressed && enabled;
+
+    return GestureDetector(
+      onTapDown: (_) => setState(() => _pressed = true),
+      onTapCancel: () => setState(() => _pressed = false),
+      onTap: () {
+        setState(() => _pressed = false);
+        if (enabled) {
+          item.open!(context, ref);
+        } else {
+          showMessage(context, '${item.label}: yakında');
+        }
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 120),
+        padding: const EdgeInsets.all(AppSpacing.sm),
+        decoration: BoxDecoration(
+          color: active ? AppColors.primary.withValues(alpha: 0.10) : AppColors.background.withValues(alpha: 0.6),
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: active ? AppColors.primary : AppColors.border, width: active ? 2 : 1.5),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 60,
+              height: 60,
+              decoration: BoxDecoration(
+                color: active ? null : AppColors.chip,
+                gradient: active ? AppColors.orangeGradient : null,
+                borderRadius: BorderRadius.circular(18),
+                boxShadow: active ? AppColors.orangeGlow : null,
+              ),
+              child: Icon(
+                item.icon,
+                size: 30,
+                color: active ? Colors.white : (enabled ? AppColors.ink : AppColors.muted),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              item.label,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 15,
+                height: 1.15,
+                color: active ? AppColors.primaryDeep : (enabled ? AppColors.ink : AppColors.muted),
+                fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+              ),
+            ),
+            if (!enabled)
+              const Padding(
+                padding: EdgeInsets.only(top: 2),
+                child: Text('Yakında', style: TextStyle(fontSize: 11, color: AppColors.muted)),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}

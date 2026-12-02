@@ -127,6 +127,14 @@ Kafe ve restoranlar için **QR menü + garson çağırma + adisyon (masa, sipari
 - **Raporlar** (patron + kasa): tarih ön ayarları (Bugün, Dün, Son 7/30 gün, Bu ay, Geçen ay, Bu yıl, Özel tarih) + 30 günlük gün şeridi; finansal özet (ödeme yöntemleri, açık masa ödemeleri, bahşiş), genel özet (satış, kapanan adisyon, ikram, indirim, iptal), en iyi gün / ortalama günlük, en çok satan ürünler, kategori performansı (alt kategoriler üst kategoride toplanır), saatlik dağılım, personel performansı (adisyonu açan personel), masalara göre satış (tutar/adet), ödeme yöntemleri yüzdeleri.
 - Rapor tanımı: **satış** = aralıkta kapanan adisyonların kalemleri; **ödeme** = aralıkta alınan ödemeler; saat/gün Türkiye saatine göre. Sunucu fonksiyonu: `business_report`.
 
+## 10f. Turkuaz + uygulama hissi (02.12.2026, gece)
+- **Turuncu yerine turkuaz mavisi** (#06B6D4, koyu #0891B2): tüm vurgular, kenarlar, rozetler, dolu masa kartı. Altın/gümüş/bronz sıra rozetleri ve sarı "Taşı" düğmesi aynı kaldı.
+- **Tüm açılır pencereler alttan** (bottom sheet, başlık + X, altta tam genişlik düğmeler). Kod: `showAppSheet` + `AppSheet`.
+- **Bildirimler en üstte**, beyaz zemin siyah yazı (`showMessage`).
+- **Sıralama**: kategoriler, alt kategoriler, ürünler, ödeme yöntemleri sürükleyerek; sunucuda `set_sort_order`.
+- Masa kartları **doğal sırada** (Masa 1, 2 … 10).
+- **Sol menü > Ayarlar** (patron): alttan ızgara. Çalışan: İşletme Ayarları (ad), Ürünler, Ödeme Yöntemleri, Çalışanlar, Oturma Düzeni, Cari Hesaplar. "Yakında": Aboneliğim, Abonelik Faturaları, Genel Ayarlar, Adisyonda Döviz, Yazıcılar, Kampanyalar, Tedarikçiler-Reçete, Ek Ekran, Entegrasyon, Eklentiler.
+
 ## 11. Hâlâ beklenen bilgiler
 1. **Pilot işletme**: ilk 1–2 kafe/restoran; masa sayısı, mutfak/bar ayrı mı, fiş yazıcısı var mı?
 2. "SEC POS" adının App Store / Google Play'de ve marka olarak boşta olduğu kontrol edilecek.

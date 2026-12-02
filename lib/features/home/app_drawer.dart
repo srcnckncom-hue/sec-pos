@@ -4,12 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/models.dart';
 import '../admin/admin_screen.dart';
 import '../auth/session.dart';
-import '../management/areas_tables_screen.dart';
 import '../management/customer_accounts_screen.dart';
-import '../management/menu_screen.dart';
-import '../management/payment_methods_screen.dart';
-import '../management/staff_screen.dart';
 import '../reports/reports_screen.dart';
+import '../settings/settings_sheet.dart';
 
 /// Sol üstteki menü. Yönetim bölümü yalnız patrona görünür.
 class AppDrawer extends ConsumerWidget {
@@ -59,30 +56,16 @@ class AppDrawer extends ConsumerWidget {
                 title: const Text('Cari hesaplar'),
                 onTap: () => open(const CustomerAccountsScreen()),
               ),
-            if (session != null && session.role == StaffRole.owner) ...[
-              const Divider(),
-              const _SectionTitle('Yönetim'),
+            if (session != null && session.role == StaffRole.owner)
               ListTile(
-                leading: const Icon(Icons.grid_view_outlined),
-                title: const Text('Bölümler ve masalar'),
-                onTap: () => open(const AreasTablesScreen()),
+                leading: const Icon(Icons.settings_outlined),
+                title: const Text('Ayarlar'),
+                onTap: () {
+                  final navigator = Navigator.of(context);
+                  navigator.pop();
+                  showSettingsSheet(navigator.context);
+                },
               ),
-              ListTile(
-                leading: const Icon(Icons.restaurant_menu_outlined),
-                title: const Text('Kategoriler ve ürünler'),
-                onTap: () => open(const MenuScreen()),
-              ),
-              ListTile(
-                leading: const Icon(Icons.badge_outlined),
-                title: const Text('Personel'),
-                onTap: () => open(const StaffScreen()),
-              ),
-              ListTile(
-                leading: const Icon(Icons.payments_outlined),
-                title: const Text('Ödeme yöntemleri'),
-                onTap: () => open(const PaymentMethodsScreen()),
-              ),
-            ],
             if (isPlatformAdmin) ...[
               const Divider(),
               ListTile(
@@ -102,27 +85,6 @@ class AppDrawer extends ConsumerWidget {
               },
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-      child: Text(
-        text.toUpperCase(),
-        style: theme.textTheme.labelSmall?.copyWith(
-          color: theme.colorScheme.outline,
-          letterSpacing: 1.2,
         ),
       ),
     );

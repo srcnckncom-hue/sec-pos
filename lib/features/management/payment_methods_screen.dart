@@ -20,7 +20,7 @@ class PaymentMethodsScreen extends ConsumerWidget {
     PaymentMethod? method,
     int nextOrder = 0,
   }) async {
-    final result = await showDialog<_MethodEdit>(
+    final result = await showAppSheet<_MethodEdit>(
       context: context,
       builder: (_) => _MethodDialog(method: method),
     );
@@ -61,8 +61,34 @@ class PaymentMethodsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final methods = ref.watch(paymentMethodsProvider);
+    final list = methods.value ?? const <PaymentMethod>[];
     return Scaffold(
-      appBar: AppBar(title: const Text('Ödeme yöntemleri')),
+      appBar: AppBar(
+        title: const Text('Ödeme yöntemleri'),
+        actions: [
+          if (list.length > 1)
+            IconButton(
+              tooltip: 'Sırala',
+              icon: const Icon(Icons.swap_vert_rounded),
+              onPressed: () async {
+                final ids = await showReorderSheet<PaymentMethod>(
+                  context,
+                  title: 'Ödeme yöntemlerini sırala',
+                  items: list,
+                  id: (m) => m.id,
+                  label: (m) => m.name,
+                );
+                if (ids == null || !context.mounted) return;
+                final ok = await runAction(
+                  context,
+                  () => saveSortOrder('payment_methods', ids),
+                  success: 'Sıralama kaydedildi',
+                );
+                if (ok) ref.invalidate(paymentMethodsProvider);
+              },
+            ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _edit(context, ref, nextOrder: (methods.value?.length ?? 0) + 1),
         icon: const Icon(Icons.add),
@@ -139,7 +165,7 @@ class _MethodDialogState extends State<_MethodDialog> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return AlertDialog(
+    return AppSheet(
       title: Text(widget.method == null ? 'Ödeme yöntemi ekle' : 'Ödeme yöntemini düzenle'),
       content: Column(
         mainAxisSize: MainAxisSize.min,

@@ -263,5 +263,33 @@ exception when others then
 end $$;
 reset role;
 
+-- Sıralama: patron ödeme yöntemlerini ters çevirir; garson sıralayamaz.
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+select public.set_sort_order('payment_methods',
+  array(select id from public.payment_methods order by sort_order desc));
+select (select name from public.payment_methods order by sort_order limit 1) = 'Cari' as sira_dogru \gset
+\if :sira_dogru
+\else
+  \echo 'HATA: sıralama'
+  select 1/0 as test_basarisiz;
+\endif
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+do $$
+begin
+  perform public.set_sort_order('areas', array[]::uuid[]);
+  raise exception 'HATA: garson sıraladı';
+exception when others then
+  if sqlerrm like 'HATA:%' then raise; end if;
+end $$;
+do $$
+begin
+  perform public.set_sort_order('staff', array[]::uuid[]);
+  raise exception 'HATA: izinsiz tablo';
+exception when others then
+  if sqlerrm like 'HATA:%' then raise; end if;
+end $$;
+reset role;
+
 select action, entity from public.audit_log order by id;
 \echo 'TÜM TESTLER GEÇTİ'

@@ -16,7 +16,7 @@ class StaffScreen extends ConsumerWidget {
   const StaffScreen({super.key});
 
   Future<void> _add(BuildContext context, WidgetRef ref) async {
-    final result = await showDialog<_StaffEdit>(
+    final result = await showAppSheet<_StaffEdit>(
       context: context,
       builder: (_) => const _StaffDialog(),
     );
@@ -36,7 +36,7 @@ class StaffScreen extends ConsumerWidget {
   }
 
   Future<void> _edit(BuildContext context, WidgetRef ref, StaffMember member, bool isMe) async {
-    final result = await showDialog<_StaffEdit>(
+    final result = await showAppSheet<_StaffEdit>(
       context: context,
       builder: (_) => _StaffDialog(member: member, isMe: isMe),
     );
@@ -183,7 +183,7 @@ class _StaffDialogState extends State<_StaffDialog> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return AlertDialog(
+    return AppSheet(
       title: Text(_isNew ? 'Personel ekle' : 'Personeli düzenle'),
       content: SingleChildScrollView(
         child: Form(

@@ -1,6 +1,119 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../supabase/supabase.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_spacing.dart';
+
+/// Uygulamadaki tüm açılır pencereler alttan gelir (telefon uygulaması gibi).
+/// `showDialog` yerine bu kullanılır.
+Future<T?> showAppSheet<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+}) {
+  return showModalBottomSheet<T>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    backgroundColor: Colors.white,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+    ),
+    builder: (sheetContext) => Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(sheetContext).viewInsets.bottom),
+      child: builder(sheetContext),
+    ),
+  );
+}
+
+/// AlertDialog ile aynı parametreler; alttan açılan pencere görünümü:
+/// başlık + kapat (X), kaydırılabilir içerik, altta tam genişlik düğmeler.
+class AppSheet extends StatelessWidget {
+  const AppSheet({super.key, this.title, this.content, this.actions = const []});
+
+  final Widget? title;
+  final Widget? content;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.9),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (title != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(AppSpacing.xl, 0, AppSpacing.lg, AppSpacing.md),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: DefaultTextStyle(
+                      style: theme.textTheme.headlineSmall!.copyWith(fontWeight: FontWeight.w700),
+                      child: title!,
+                    ),
+                  ),
+                  SheetCloseButton(onPressed: () => Navigator.of(context).pop()),
+                ],
+              ),
+            ),
+          if (content != null)
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+                child: content,
+              ),
+            ),
+          if (actions.isNotEmpty)
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(AppSpacing.xl, AppSpacing.lg, AppSpacing.xl, AppSpacing.lg),
+                child: Row(
+                  children: [
+                    for (var i = 0; i < actions.length; i++) ...[
+                      if (i > 0) const SizedBox(width: AppSpacing.sm),
+                      Expanded(child: SizedBox(height: 52, child: actions[i])),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class SheetCloseButton extends StatelessWidget {
+  const SheetCloseButton({super.key, required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 48,
+      height: 48,
+      child: Material(
+        color: AppColors.background,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          side: const BorderSide(color: AppColors.border),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          onTap: onPressed,
+          child: const Icon(Icons.close, color: AppColors.muted),
+        ),
+      ),
+    );
+  }
+}
 
 Future<bool> confirmDialog(
   BuildContext context, {
@@ -9,24 +122,21 @@ Future<bool> confirmDialog(
   String confirmLabel = 'Sil',
   bool destructive = true,
 }) async {
-  final result = await showDialog<bool>(
+  final result = await showAppSheet<bool>(
     context: context,
     builder: (context) {
       final scheme = Theme.of(context).colorScheme;
-      return AlertDialog(
+      return AppSheet(
         title: Text(title),
-        content: Text(message),
+        content: Text(message, style: const TextStyle(fontSize: 16)),
         actions: [
-          TextButton(
+          OutlinedButton(
             onPressed: () => Navigator.of(context).pop(false),
             child: const Text('Vazgeç'),
           ),
           FilledButton(
             style: destructive
-                ? FilledButton.styleFrom(
-                    backgroundColor: scheme.error,
-                    foregroundColor: scheme.onError,
-                  )
+                ? FilledButton.styleFrom(backgroundColor: scheme.error, foregroundColor: scheme.onError)
                 : null,
             onPressed: () => Navigator.of(context).pop(true),
             child: Text(confirmLabel),
@@ -38,10 +148,72 @@ Future<bool> confirmDialog(
   return result ?? false;
 }
 
+OverlayEntry? _toast;
+Timer? _toastTimer;
+
+/// Kısa bildirim: ekranın en üstünde, beyaz zemin üzerine siyah yazı.
 void showMessage(BuildContext context, String message) {
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(message)));
+  final overlay = Overlay.maybeOf(context, rootOverlay: true);
+  if (overlay == null) return;
+  _toastTimer?.cancel();
+  _toast?.remove();
+  final entry = OverlayEntry(builder: (_) => _Toast(message: message));
+  _toast = entry;
+  overlay.insert(entry);
+  _toastTimer = Timer(const Duration(milliseconds: 2600), () {
+    if (_toast == entry) {
+      entry.remove();
+      _toast = null;
+    }
+  });
+}
+
+class _Toast extends StatelessWidget {
+  const _Toast({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final top = MediaQuery.of(context).padding.top + AppSpacing.sm;
+    return Positioned(
+      top: top,
+      left: AppSpacing.lg,
+      right: AppSpacing.lg,
+      child: IgnorePointer(
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: 1),
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOut,
+          builder: (context, t, child) => Opacity(
+            opacity: t,
+            child: Transform.translate(offset: Offset(0, -20 * (1 - t)), child: child),
+          ),
+          child: Material(
+            color: Colors.white,
+            elevation: 8,
+            shadowColor: Colors.black26,
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md + 2),
+              child: Row(
+                children: [
+                  const Icon(Icons.info_outline, color: AppColors.primary),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Text(
+                      message,
+                      style: const TextStyle(color: Colors.black, fontSize: 15, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Sunucu işlemini çalıştırır; hata olursa mesaj gösterir.
@@ -61,7 +233,7 @@ Future<bool> runAction(
   }
 }
 
-/// Tek alanlı ad girişi (bölüm, kategori gibi).
+/// Tek alanlı ad girişi (bölüm, kategori, not gibi).
 Future<String?> nameDialog(
   BuildContext context, {
   required String title,
@@ -69,7 +241,7 @@ Future<String?> nameDialog(
   String label = 'Ad',
   bool allowEmpty = false,
 }) {
-  return showDialog<String>(
+  return showAppSheet<String>(
     context: context,
     builder: (context) => _NameDialog(
       title: title,
@@ -98,8 +270,7 @@ class _NameDialog extends StatefulWidget {
 }
 
 class _NameDialogState extends State<_NameDialog> {
-  late final TextEditingController _controller =
-      TextEditingController(text: widget.initial);
+  late final TextEditingController _controller = TextEditingController(text: widget.initial);
 
   @override
   void dispose() {
@@ -115,7 +286,7 @@ class _NameDialogState extends State<_NameDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return AppSheet(
       title: Text(widget.title),
       content: TextField(
         controller: _controller,
@@ -125,7 +296,7 @@ class _NameDialogState extends State<_NameDialog> {
         onSubmitted: (_) => _submit(),
       ),
       actions: [
-        TextButton(
+        OutlinedButton(
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Vazgeç'),
         ),
@@ -133,4 +304,124 @@ class _NameDialogState extends State<_NameDialog> {
       ],
     );
   }
+}
+
+/// Sürükleyerek sıralama. Dönen değer yeni sıradaki id'ler; vazgeçilirse null.
+Future<List<String>?> showReorderSheet<T>(
+  BuildContext context, {
+  required String title,
+  required List<T> items,
+  required String Function(T item) id,
+  required String Function(T item) label,
+}) {
+  return showAppSheet<List<String>>(
+    context: context,
+    builder: (_) => _ReorderSheet<T>(title: title, items: items, id: id, label: label),
+  );
+}
+
+class _ReorderSheet<T> extends StatefulWidget {
+  const _ReorderSheet({required this.title, required this.items, required this.id, required this.label});
+
+  final String title;
+  final List<T> items;
+  final String Function(T item) id;
+  final String Function(T item) label;
+
+  @override
+  State<_ReorderSheet<T>> createState() => _ReorderSheetState<T>();
+}
+
+class _ReorderSheetState<T> extends State<_ReorderSheet<T>> {
+  late final List<T> _items = [...widget.items];
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.85),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(AppSpacing.xl, 0, AppSpacing.lg, AppSpacing.xs),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    widget.title,
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                ),
+                SheetCloseButton(onPressed: () => Navigator.of(context).pop()),
+              ],
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+            child: Text('Sağdaki tutamaktan tutup sürükleyin.', style: TextStyle(color: AppColors.muted)),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Flexible(
+            child: ReorderableListView.builder(
+              shrinkWrap: true,
+              buildDefaultDragHandles: false,
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+              itemCount: _items.length,
+              onReorder: (oldIndex, newIndex) => setState(() {
+                if (newIndex > oldIndex) newIndex--;
+                _items.insert(newIndex, _items.removeAt(oldIndex));
+              }),
+              itemBuilder: (context, index) {
+                final item = _items[index];
+                return Container(
+                  key: ValueKey(widget.id(item)),
+                  margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+                  decoration: BoxDecoration(
+                    color: AppColors.background,
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: ListTile(
+                    leading: CircleAvatar(
+                      radius: 14,
+                      backgroundColor: AppColors.primary,
+                      child: Text('${index + 1}',
+                          style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+                    ),
+                    title: Text(widget.label(item)),
+                    trailing: ReorderableDragStartListener(
+                      index: index,
+                      child: const Padding(
+                        padding: EdgeInsets.all(8),
+                        child: Icon(Icons.drag_handle_rounded),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: SizedBox(
+                height: 52,
+                child: FilledButton(
+                  onPressed: () => Navigator.of(context).pop([for (final i in _items) widget.id(i)]),
+                  child: const Text('Sırayı kaydet'),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Sıralamayı sunucuya kaydeder (yalnız patron).
+Future<void> saveSortOrder(String table, List<String> ids) async {
+  await supabase.rpc('set_sort_order', params: {'p_table': table, 'p_ids': ids});
 }

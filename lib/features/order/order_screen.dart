@@ -387,14 +387,14 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
       case _LineAction.complimentary:
         await _run(() => setItemComplimentary(line.id, !line.isComplimentary));
       case _LineAction.cancel:
-        final result = await showDialog<(int, String)>(
+        final result = await showAppSheet<(int, String)>(
           context: context,
           builder: (_) => _CancelDialog(line: line),
         );
         if (result == null || !mounted) return;
         await _run(() => cancelOrderItem(line.id, result.$1, result.$2), success: 'İptal edildi');
       case _LineAction.discount:
-        final discount = await showDialog<int>(
+        final discount = await showAppSheet<int>(
           context: context,
           builder: (_) => _DiscountDialog(line: line),
         );
@@ -1314,7 +1314,7 @@ class _CancelDialogState extends State<_CancelDialog> {
   Widget build(BuildContext context) {
     final max = widget.line.unpaidQuantity;
     final scheme = Theme.of(context).colorScheme;
-    return AlertDialog(
+    return AppSheet(
       title: Text('${widget.line.name} iptal'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -1391,7 +1391,7 @@ class _DiscountDialogState extends State<_DiscountDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return AppSheet(
       title: Text('${widget.line.name} indirim'),
       content: Column(
         mainAxisSize: MainAxisSize.min,

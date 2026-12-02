@@ -33,4 +33,10 @@ void main() {
   test('Giriş e-postası sunucuyla aynı biçimde', () {
     expect(staffEmail('ahmet', 'liman-cafe'), 'ahmet@liman-cafe.secpos.app');
   });
+
+  test('Doğal sıralama', () {
+    final names = ['Masa 10', 'Masa 2', 'Bahçe 1', 'Masa 1'];
+    names.sort(naturalCompare);
+    expect(names, ['Bahçe 1', 'Masa 1', 'Masa 2', 'Masa 10']);
+  });
 }

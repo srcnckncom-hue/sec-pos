@@ -147,6 +147,7 @@ class _TablesGrid extends ConsumerWidget {
         if (q.isNotEmpty) {
           visible = tableList.where((t) => foldForSearch(t.name).contains(q)).toList();
         }
+        visible.sort((a, b) => naturalCompare(a.name, b.name));
 
         if (visible.isEmpty) {
           return RefreshIndicator(
