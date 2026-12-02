@@ -235,5 +235,33 @@ select public.is_platform_admin() as admin_oldu \gset
 \endif
 reset role;
 
+-- Rapor: A patronu, geniş aralık.
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+select public.business_report(now() - interval '1 day', now() + interval '1 day') as rapor \gset
+select (:'rapor'::jsonb ->> 'payments_total')::bigint = 22000
+   and (:'rapor'::jsonb ->> 'sales_total')::bigint = 22000
+   and (:'rapor'::jsonb ->> 'closed_orders')::int = 2
+   and (:'rapor'::jsonb ->> 'tips_total')::bigint = 500
+   and jsonb_array_length(:'rapor'::jsonb -> 'payment_methods') = 3
+   and (:'rapor'::jsonb ->> 'cancelled_count')::int = 1
+   as rapor_dogru \gset
+\if :rapor_dogru
+\else
+  \echo 'HATA: rapor toplamları'
+  \echo :rapor
+  select 1/0 as test_basarisiz;
+\endif
+-- Garson rapor göremez.
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+do $$
+begin
+  perform public.business_report(now() - interval '1 day', now());
+  raise exception 'HATA: garson rapor gördü';
+exception when others then
+  if sqlerrm like 'HATA:%' then raise; end if;
+end $$;
+reset role;
+
 select action, entity from public.audit_log order by id;
 \echo 'TÜM TESTLER GEÇTİ'

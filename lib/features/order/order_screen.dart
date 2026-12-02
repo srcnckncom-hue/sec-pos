@@ -9,6 +9,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/status_colors.dart';
 import '../../core/widgets/async_view.dart';
+import '../../core/widgets/brand.dart';
 import '../../core/widgets/dialogs.dart';
 import '../../data/models.dart';
 import '../../data/order_api.dart';
@@ -124,7 +125,10 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
       await addOrderItems(orderId, lines);
       _selectedOrderId = orderId;
     }, success: 'Sipariş gönderildi');
-    if (ok && mounted) setState(_cart.clear);
+    if (ok && mounted) {
+      setState(_cart.clear);
+      Navigator.of(context).pop();
+    }
   }
 
   // ---------------------------------------------------------- işlemler
@@ -488,12 +492,22 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
         body: SafeArea(
           child: Column(
             children: [
-              _TopBar(
-                tableName: widget.table.name,
+              BrandTopBar(
+                badge: _tableBadge(widget.table.name),
+                onBack: () => Navigator.of(context).maybePop(),
                 search: _search,
-                busy: _busy,
-                onSearch: () => setState(() {}),
-                onRefresh: _reload,
+                searchHint: 'Ürün ara',
+                onSearchChanged: () => setState(() {}),
+                trailing: _busy
+                    ? const SizedBox(
+                        width: 48,
+                        height: 48,
+                        child: Padding(
+                          padding: EdgeInsets.all(14),
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      )
+                    : SquareIconButton(icon: Icons.refresh, onPressed: _reload, color: AppColors.primary),
               ),
               Expanded(
                 child: LayoutBuilder(
@@ -543,141 +557,6 @@ String _tableBadge(String name) {
   return MenuImage.initials(name);
 }
 
-// ------------------------------------------------------------ üst çubuk
-
-class _TopBar extends StatelessWidget {
-  const _TopBar({
-    required this.tableName,
-    required this.search,
-    required this.busy,
-    required this.onSearch,
-    required this.onRefresh,
-  });
-
-  final String tableName;
-  final TextEditingController search;
-  final bool busy;
-  final VoidCallback onSearch;
-  final VoidCallback onRefresh;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(AppSpacing.sm, AppSpacing.sm, AppSpacing.sm, AppSpacing.sm),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border(bottom: BorderSide(color: scheme.outlineVariant)),
-      ),
-      child: Row(
-        children: [
-          _SquareButton(
-            icon: Icons.arrow_back,
-            onPressed: () => Navigator.of(context).maybePop(),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Tooltip(
-            message: tableName,
-            child: Container(
-              width: 48,
-              height: 48,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: AppColors.accent,
-                borderRadius: BorderRadius.circular(AppRadius.md),
-              ),
-              child: FittedBox(
-                child: Padding(
-                  padding: const EdgeInsets.all(6),
-                  child: Text(
-                    _tableBadge(tableName),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 20,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: SizedBox(
-              height: 48,
-              child: TextField(
-                controller: search,
-                onChanged: (_) => onSearch(),
-                textInputAction: TextInputAction.search,
-                decoration: InputDecoration(
-                  hintText: 'Ürün ara',
-                  prefixIcon: const Icon(Icons.search),
-                  suffixIcon: search.text.isEmpty
-                      ? null
-                      : IconButton(
-                          icon: const Icon(Icons.close),
-                          onPressed: () {
-                            search.clear();
-                            onSearch();
-                          },
-                        ),
-                  filled: true,
-                  fillColor: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                  contentPadding: EdgeInsets.zero,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    borderSide: BorderSide(color: scheme.outlineVariant),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    borderSide: BorderSide(color: scheme.outlineVariant),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          busy
-              ? const SizedBox(
-                  width: 48,
-                  height: 48,
-                  child: Padding(padding: EdgeInsets.all(14), child: CircularProgressIndicator(strokeWidth: 2)),
-                )
-              : _SquareButton(icon: Icons.refresh, onPressed: onRefresh, color: AppColors.accent),
-        ],
-      ),
-    );
-  }
-}
-
-class _SquareButton extends StatelessWidget {
-  const _SquareButton({required this.icon, required this.onPressed, this.color});
-
-  final IconData icon;
-  final VoidCallback onPressed;
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return SizedBox(
-      width: 48,
-      height: 48,
-      child: OutlinedButton(
-        onPressed: onPressed,
-        style: OutlinedButton.styleFrom(
-          padding: EdgeInsets.zero,
-          minimumSize: const Size(48, 48),
-          side: BorderSide(color: scheme.outlineVariant),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
-        ),
-        child: Icon(icon, color: color ?? scheme.onSurface),
-      ),
-    );
-  }
-}
-
 // ------------------------------------------------------- sol kategoriler
 
 class _CategoryColumn extends StatelessWidget {
@@ -709,7 +588,7 @@ class _CategoryColumn extends StatelessWidget {
               name: 'Favoriler',
               image: const ColoredBox(
                 color: Colors.white,
-                child: Center(child: Icon(Icons.star_rounded, size: 56, color: AppColors.accent)),
+                child: Center(child: Icon(Icons.star_rounded, size: 56, color: AppColors.amber)),
               ),
               selected: selectedId == _favorites,
               onTap: () => onSelect(_favorites),
@@ -1151,14 +1030,14 @@ class _OrderPanel extends StatelessWidget {
                     _ActionButton(
                       label: 'Diğer',
                       icon: Icons.more_horiz,
-                      background: scheme.primary,
-                      foreground: scheme.onPrimary,
+                      background: AppColors.blue,
+                      foreground: Colors.white,
                       onPressed: guard(onMore),
                     ),
                     _ActionButton(
                       label: 'Taşı',
                       icon: Icons.chair_alt_outlined,
-                      background: AppColors.accent.withValues(alpha: 0.55),
+                      background: AppColors.amber.withValues(alpha: 0.35),
                       foreground: AppColors.ink,
                       onPressed: guard(canOrder ? onMove : null),
                     ),

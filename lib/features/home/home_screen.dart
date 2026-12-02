@@ -3,16 +3,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/money/money.dart';
 import '../../core/supabase/realtime.dart';
+import '../../core/text/normalize.dart';
+import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
-import '../../core/theme/status_colors.dart';
 import '../../core/widgets/async_view.dart';
+import '../../core/widgets/brand.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
 import '../auth/session.dart';
 import '../order/order_screen.dart';
 import 'app_drawer.dart';
 
-/// Ana ekran: ilk sekme açık masalar, sonra her bölüm için bir sekme.
+/// Ana ekran: üstte menü, rozet, masa arama; altında hap sekmeler
+/// (ilk sekme açık masalar, sonra bölümler); masa kartları.
 /// Adisyon değişiklikleri canlı (Realtime) yansır.
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -22,6 +25,9 @@ class HomeScreen extends ConsumerStatefulWidget {
 }
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
+  final _scaffoldKey = GlobalKey<ScaffoldState>();
+  final _search = TextEditingController();
+  int _tab = 0;
   OrderChangesSubscription? _subscription;
 
   @override
@@ -42,10 +48,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   @override
   void dispose() {
     _subscription?.close();
+    _search.dispose();
     super.dispose();
   }
 
-  Future<void> _refresh(WidgetRef ref) async {
+  Future<void> _refresh() async {
     ref.invalidate(areasProvider);
     ref.invalidate(tablesProvider);
     ref.invalidate(openOrdersProvider);
@@ -56,40 +63,53 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget build(BuildContext context) {
     final session = ref.watch(staffSessionProvider).value;
     final areas = ref.watch(areasProvider);
+    final businessName = session?.businessName ?? 'SEC POS';
 
-    return AsyncView<List<Area>>(
-      value: areas,
-      onRetry: () => ref.invalidate(areasProvider),
-      builder: (areaList) => DefaultTabController(
-        key: ValueKey(areaList.map((a) => a.id).join(',')),
-        length: areaList.length + 1,
-        child: Scaffold(
-          drawer: const AppDrawer(),
-          appBar: AppBar(
-            title: Text(session?.businessName ?? 'SEC POS'),
-            actions: [
-              IconButton(
-                tooltip: 'Yenile',
-                icon: const Icon(Icons.refresh),
-                onPressed: () => _refresh(ref),
+    return Scaffold(
+      key: _scaffoldKey,
+      drawer: const AppDrawer(),
+      body: SafeArea(
+        child: Column(
+          children: [
+            BrandTopBar(
+              badge: businessName.isEmpty ? 'S' : businessName[0].toUpperCase(),
+              onMenu: () => _scaffoldKey.currentState?.openDrawer(),
+              search: _search,
+              onSearchChanged: () => setState(() {}),
+              trailing: PopupMenuButton<String>(
+                icon: const Icon(Icons.more_vert, color: AppColors.primary),
+                onSelected: (_) => _refresh(),
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'refresh', child: Text('Yenile')),
+                ],
               ),
-            ],
-            bottom: TabBar(
-              isScrollable: true,
-              tabAlignment: TabAlignment.start,
-              tabs: [
-                const Tab(text: 'Açık masalar'),
-                for (final area in areaList) Tab(text: area.name),
-              ],
             ),
-          ),
-          body: TabBarView(
-            children: [
-              _TablesGrid(areaId: null, onRefresh: () => _refresh(ref)),
-              for (final area in areaList)
-                _TablesGrid(areaId: area.id, onRefresh: () => _refresh(ref)),
-            ],
-          ),
+            Expanded(
+              child: AsyncView<List<Area>>(
+                value: areas,
+                onRetry: () => ref.invalidate(areasProvider),
+                builder: (areaList) {
+                  final tab = _tab > areaList.length ? 0 : _tab;
+                  return Column(
+                    children: [
+                      PillTabs(
+                        labels: ['Açık masalar', for (final a in areaList) a.name],
+                        selected: tab,
+                        onSelect: (i) => setState(() => _tab = i),
+                      ),
+                      Expanded(
+                        child: _TablesGrid(
+                          areaId: tab == 0 ? null : areaList[tab - 1].id,
+                          query: _search.text,
+                          onRefresh: _refresh,
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -98,9 +118,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
 /// [areaId] null ise yalnız açık adisyonu olan masalar.
 class _TablesGrid extends ConsumerWidget {
-  const _TablesGrid({required this.areaId, required this.onRefresh});
+  const _TablesGrid({required this.areaId, required this.query, required this.onRefresh});
 
   final String? areaId;
+  final String query;
   final Future<void> Function() onRefresh;
 
   @override
@@ -119,9 +140,13 @@ class _TablesGrid extends ConsumerWidget {
           if (tableId != null) (byTable[tableId] ??= []).add(order);
         }
 
-        final visible = areaId == null
+        final q = foldForSearch(query);
+        var visible = areaId == null
             ? tableList.where((t) => byTable.containsKey(t.id)).toList()
             : tableList.where((t) => t.areaId == areaId).toList();
+        if (q.isNotEmpty) {
+          visible = tableList.where((t) => foldForSearch(t.name).contains(q)).toList();
+        }
 
         if (visible.isEmpty) {
           return RefreshIndicator(
@@ -132,9 +157,11 @@ class _TablesGrid extends ConsumerWidget {
                   height: 300,
                   child: EmptyState(
                     icon: Icons.table_restaurant_outlined,
-                    message: areaId == null
-                        ? 'Açık masa yok.'
-                        : 'Bu bölümde masa yok.\nSol menü > Bölümler ve masalar.',
+                    message: q.isNotEmpty
+                        ? 'Masa bulunamadı.'
+                        : areaId == null
+                            ? 'Açık masa yok.'
+                            : 'Bu bölümde masa yok.\nSol menü > Bölümler ve masalar.',
                   ),
                 ),
               ],
@@ -147,10 +174,10 @@ class _TablesGrid extends ConsumerWidget {
           child: GridView.builder(
             padding: const EdgeInsets.all(AppSpacing.lg),
             gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-              maxCrossAxisExtent: 170,
-              mainAxisSpacing: AppSpacing.md,
-              crossAxisSpacing: AppSpacing.md,
-              childAspectRatio: 1.15,
+              maxCrossAxisExtent: 240,
+              mainAxisSpacing: AppSpacing.lg,
+              crossAxisSpacing: AppSpacing.lg,
+              childAspectRatio: 0.95,
             ),
             itemCount: visible.length,
             itemBuilder: (context, index) {
@@ -172,65 +199,98 @@ class _TableCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final status = context.statusColors;
     final isOpen = orders.isNotEmpty;
     final total = orders.fold<int>(0, (sum, o) => sum + o.remainingKurus);
-    final color = isOpen ? status.occupied : status.empty;
     final since = isOpen
         ? orders.map((o) => o.openedAt).reduce((a, b) => a.isBefore(b) ? a : b)
         : null;
+    final notes = [
+      for (final o in orders)
+        if (o.note != null && o.note!.isNotEmpty) o.note!,
+    ];
 
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: isOpen ? color : theme.colorScheme.outlineVariant, width: isOpen ? 2 : 1),
-      ),
-      child: InkWell(
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => OrderScreen(table: table)),
+    return Material(
+      color: Colors.transparent,
+      child: Ink(
+        decoration: BoxDecoration(
+          color: isOpen ? null : AppColors.ink,
+          gradient: isOpen ? AppColors.orangeGradient : null,
+          borderRadius: BorderRadius.circular(22),
+          boxShadow: isOpen ? AppColors.orangeGlow : null,
         ),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                table.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-              ),
-              const Spacer(),
-              if (isOpen) ...[
+        child: InkWell(
+          borderRadius: BorderRadius.circular(22),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => OrderScreen(table: table)),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 Text(
-                  formatKurus(total),
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+                  table.name.toUpperCase(),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 24,
+                    fontWeight: FontWeight.w500,
+                    height: 1.1,
                   ),
                 ),
-                Text(
-                  [
-                    if (orders.length > 1) '${orders.length} adisyon',
-                    if (since != null) _elapsed(since),
-                  ].join(' · '),
-                  style: theme.textTheme.bodySmall,
-                ),
-              ] else
-                Row(
-                  children: [
-                    Container(
-                      width: 10,
-                      height: 10,
-                      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                if (notes.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.22),
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
                     ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Text('Boş', style: theme.textTheme.labelMedium),
-                  ],
-                ),
-            ],
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(Icons.sticky_note_2_outlined, size: 14, color: Colors.white),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            notes.join(' / '),
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Colors.white, fontSize: 12, height: 1.2),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                const Spacer(),
+                if (isOpen) ...[
+                  FittedBox(
+                    child: Text(
+                      formatKurus(total),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                  Text(
+                    [
+                      if (orders.length > 1) '${orders.length} adisyon',
+                      if (since != null) _elapsed(since),
+                    ].join(' · '),
+                    style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 13),
+                  ),
+                ] else
+                  Text(
+                    table.seats == null ? 'Boş' : 'Boş · ${table.seats} kişilik',
+                    style: TextStyle(color: Colors.white.withValues(alpha: 0.55), fontSize: 13),
+                  ),
+              ],
+            ),
           ),
         ),
       ),

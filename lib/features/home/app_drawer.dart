@@ -9,6 +9,7 @@ import '../management/customer_accounts_screen.dart';
 import '../management/menu_screen.dart';
 import '../management/payment_methods_screen.dart';
 import '../management/staff_screen.dart';
+import '../reports/reports_screen.dart';
 
 /// Sol üstteki menü. Yönetim bölümü yalnız patrona görünür.
 class AppDrawer extends ConsumerWidget {
@@ -46,6 +47,12 @@ class AppDrawer extends ConsumerWidget {
               title: const Text('Masalar'),
               onTap: () => Navigator.of(context).pop(),
             ),
+            if (session != null && session.canTakePayment)
+              ListTile(
+                leading: const Icon(Icons.bar_chart_rounded),
+                title: const Text('Raporlar'),
+                onTap: () => open(const ReportsScreen()),
+              ),
             if (session != null && session.canTakePayment)
               ListTile(
                 leading: const Icon(Icons.account_balance_wallet_outlined),

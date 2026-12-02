@@ -289,6 +289,7 @@ class OrderSummary {
     required this.remainingKurus,
     required this.itemCount,
     required this.openedAt,
+    this.note,
   });
 
   factory OrderSummary.fromRow(DbRow row) => OrderSummary(
@@ -299,6 +300,7 @@ class OrderSummary {
         remainingKurus: _int(row['remaining_kurus']),
         itemCount: _int(row['item_count']),
         openedAt: DateTime.parse(_str(row['opened_at'])).toLocal(),
+        note: row['note'] as String?,
       );
 
   final String id;
@@ -308,4 +310,5 @@ class OrderSummary {
   final int remainingKurus;
   final int itemCount;
   final DateTime openedAt;
+  final String? note;
 }

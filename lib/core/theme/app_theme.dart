@@ -13,42 +13,40 @@ abstract final class AppTheme {
   static ThemeData _build(Brightness brightness) {
     final isLight = brightness == Brightness.light;
 
-    final base = ColorScheme.fromSeed(
-      seedColor: AppColors.primary,
-      brightness: brightness,
-    );
+    final base = ColorScheme.fromSeed(seedColor: AppColors.primary, brightness: brightness);
     final scheme = isLight
         ? base.copyWith(
             primary: AppColors.primary,
             onPrimary: Colors.white,
-            secondary: AppColors.accent,
-            onSecondary: AppColors.ink,
-            surface: AppColors.background,
+            primaryContainer: const Color(0xFFFFE7C7),
+            onPrimaryContainer: AppColors.ink,
+            secondary: AppColors.blue,
+            onSecondary: Colors.white,
+            surface: Colors.white,
             onSurface: AppColors.ink,
+            outlineVariant: AppColors.border,
+            surfaceContainerHighest: AppColors.chip,
           )
-        : base.copyWith(
-            secondary: AppColors.accent,
-            onSecondary: AppColors.ink,
-          );
+        : base.copyWith(primary: AppColors.primary, onPrimary: Colors.white);
 
     final buttonShape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(AppRadius.md),
     );
-    const buttonText = TextStyle(fontSize: 16, fontWeight: FontWeight.w600);
+    const buttonText = TextStyle(fontSize: 16, fontWeight: FontWeight.w700);
     const buttonMinSize = Size(64, AppSizes.touchTarget);
 
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
       colorScheme: scheme,
-      scaffoldBackgroundColor: scheme.surface,
+      scaffoldBackgroundColor: isLight ? AppColors.background : scheme.surface,
       // TODO(tasarım): Font onaylanınca fontFamily burada ayarlanacak.
       cardTheme: CardThemeData(
         elevation: 0,
         margin: EdgeInsets.zero,
         color: isLight ? Colors.white : scheme.surfaceContainerHigh,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
           side: BorderSide(color: scheme.outlineVariant),
         ),
       ),

@@ -19,6 +19,7 @@ Proje belgesi: [`docs/MASA_ERDEK_BASLANGIC.md`](docs/MASA_ERDEK_BASLANGIC.md)
 | `lib/features/home/` | Ana ekran (açık masalar + bölüm sekmeleri), sol menü |
 | `lib/features/management/` | Bölüm/masa, ürün/kategori, personel, ödeme yöntemi, cari |
 | `lib/features/order/` | Masa içi: sipariş, ödeme, kalem seçerek ödeme, taşıma, ayırma, not |
+| `lib/features/reports/` | Raporlar (business_report RPC) |
 | `lib/features/admin/` | Admin paneli (yalnız platform yöneticisi): işletme ekle, şifre, askıya al |
 | `supabase/migrations/` | Veritabanı şeması, RLS, RPC'ler |
 | `supabase/functions/` | `platform-admin`, `staff-admin`, `register-business` (kapalı) |

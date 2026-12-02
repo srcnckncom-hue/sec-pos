@@ -119,6 +119,14 @@ Kafe ve restoranlar için **QR menü + garson çağırma + adisyon (masa, sipari
 - Yazdır düğmesi yer tutucu; yazıcı ayarları sonraki adım.
 - iOS fotoğraf izni metinleri derleme sırasında Info.plist'e yazılır (ios-testflight.yml).
 
+## 10e. Görünüm + raporlar (02.12.2026, gece)
+- **Tasarım kimliği değişti:** turuncu ana renk (#FF9500, degrade + yumuşak gölge), açık gri zemin (#F1F3F6), beyaz 20-24 px yuvarlak kartlar, hap şeklinde bölüm sekmeleri. Boş masa kartı koyu (#1B1F26), dolu masa turuncu. (Önceki deniz yeşili öneri iptal.)
+- Ana ekran üst çubuk: kare menü düğmesi, işletme baş harfi rozeti, masa arama, ⋮ menü.
+- **Masa notu** masa kartında görünür.
+- **Siparişi gönder** sonrası masa kartlarına dönülür.
+- **Raporlar** (patron + kasa): tarih ön ayarları (Bugün, Dün, Son 7/30 gün, Bu ay, Geçen ay, Bu yıl, Özel tarih) + 30 günlük gün şeridi; finansal özet (ödeme yöntemleri, açık masa ödemeleri, bahşiş), genel özet (satış, kapanan adisyon, ikram, indirim, iptal), en iyi gün / ortalama günlük, en çok satan ürünler, kategori performansı (alt kategoriler üst kategoride toplanır), saatlik dağılım, personel performansı (adisyonu açan personel), masalara göre satış (tutar/adet), ödeme yöntemleri yüzdeleri.
+- Rapor tanımı: **satış** = aralıkta kapanan adisyonların kalemleri; **ödeme** = aralıkta alınan ödemeler; saat/gün Türkiye saatine göre. Sunucu fonksiyonu: `business_report`.
+
 ## 11. Hâlâ beklenen bilgiler
 1. **Pilot işletme**: ilk 1–2 kafe/restoran; masa sayısı, mutfak/bar ayrı mı, fiş yazıcısı var mı?
 2. "SEC POS" adının App Store / Google Play'de ve marka olarak boşta olduğu kontrol edilecek.

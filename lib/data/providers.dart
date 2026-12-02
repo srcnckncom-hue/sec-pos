@@ -88,7 +88,7 @@ final accountEntriesProvider =
 final openOrdersProvider = FutureProvider<List<OrderSummary>>((ref) async {
   final rows = await supabase
       .from('order_summaries')
-      .select('id, table_id, label, total_kurus, remaining_kurus, item_count, opened_at')
+      .select('id, table_id, label, note, total_kurus, remaining_kurus, item_count, opened_at')
       .eq('status', 'open')
       .order('opened_at');
   return rows.map(OrderSummary.fromRow).toList();
