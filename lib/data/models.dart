@@ -1,0 +1,295 @@
+// Veritabanı satırlarının uygulamadaki karşılıkları.
+// Alan adları supabase/migrations/..._init.sql ile aynıdır.
+
+typedef DbRow = Map<String, dynamic>;
+
+int _int(Object? value) => (value as num?)?.toInt() ?? 0;
+String _str(Object? value) => value as String? ?? '';
+
+enum StaffRole {
+  owner('Patron'),
+  cashier('Kasa'),
+  waiter('Garson'),
+  kitchen('Mutfak / Bar');
+
+  const StaffRole(this.label);
+
+  final String label;
+
+  static StaffRole parse(Object? value) =>
+      StaffRole.values.firstWhere((r) => r.name == value, orElse: () => StaffRole.waiter);
+}
+
+enum Station {
+  kitchen('Mutfak'),
+  bar('Bar');
+
+  const Station(this.label);
+
+  final String label;
+
+  static Station parse(Object? value) =>
+      Station.values.firstWhere((s) => s.name == value, orElse: () => Station.kitchen);
+}
+
+enum PaymentKind {
+  cash('Nakit'),
+  card('Kart'),
+  account('Cari'),
+  other('Diğer');
+
+  const PaymentKind(this.label);
+
+  final String label;
+
+  static PaymentKind parse(Object? value) =>
+      PaymentKind.values.firstWhere((k) => k.name == value, orElse: () => PaymentKind.other);
+}
+
+/// Giriş yapan personel ve işletmesi.
+class StaffSession {
+  const StaffSession({
+    required this.staffId,
+    required this.businessId,
+    required this.businessCode,
+    required this.businessName,
+    required this.username,
+    required this.fullName,
+    required this.role,
+  });
+
+  factory StaffSession.fromRow(DbRow row) {
+    final business = row['businesses'] as Map<String, dynamic>? ?? const {};
+    return StaffSession(
+      staffId: _str(row['id']),
+      businessId: _str(row['business_id']),
+      businessCode: _str(business['code']),
+      businessName: _str(business['name']),
+      username: _str(row['username']),
+      fullName: _str(row['full_name']),
+      role: StaffRole.parse(row['role']),
+    );
+  }
+
+  final String staffId;
+  final String businessId;
+  final String businessCode;
+  final String businessName;
+  final String username;
+  final String fullName;
+  final StaffRole role;
+
+  bool get isOwner => role == StaffRole.owner;
+  bool get canTakePayment => role == StaffRole.owner || role == StaffRole.cashier;
+  bool get canTakeOrders =>
+      role == StaffRole.owner || role == StaffRole.cashier || role == StaffRole.waiter;
+}
+
+class StaffMember {
+  const StaffMember({
+    required this.id,
+    required this.username,
+    required this.fullName,
+    required this.role,
+  });
+
+  factory StaffMember.fromRow(DbRow row) => StaffMember(
+        id: _str(row['id']),
+        username: _str(row['username']),
+        fullName: _str(row['full_name']),
+        role: StaffRole.parse(row['role']),
+      );
+
+  final String id;
+  final String username;
+  final String fullName;
+  final StaffRole role;
+}
+
+class Area {
+  const Area({required this.id, required this.name, required this.sortOrder});
+
+  factory Area.fromRow(DbRow row) => Area(
+        id: _str(row['id']),
+        name: _str(row['name']),
+        sortOrder: _int(row['sort_order']),
+      );
+
+  final String id;
+  final String name;
+  final int sortOrder;
+}
+
+class DiningTable {
+  const DiningTable({
+    required this.id,
+    required this.areaId,
+    required this.name,
+    required this.seats,
+    required this.sortOrder,
+  });
+
+  factory DiningTable.fromRow(DbRow row) => DiningTable(
+        id: _str(row['id']),
+        areaId: _str(row['area_id']),
+        name: _str(row['name']),
+        seats: (row['seats'] as num?)?.toInt(),
+        sortOrder: _int(row['sort_order']),
+      );
+
+  final String id;
+  final String areaId;
+  final String name;
+  final int? seats;
+  final int sortOrder;
+}
+
+class MenuCategory {
+  const MenuCategory({
+    required this.id,
+    required this.name,
+    required this.station,
+    required this.sortOrder,
+  });
+
+  factory MenuCategory.fromRow(DbRow row) => MenuCategory(
+        id: _str(row['id']),
+        name: _str(row['name']),
+        station: Station.parse(row['station']),
+        sortOrder: _int(row['sort_order']),
+      );
+
+  final String id;
+  final String name;
+  final Station station;
+  final int sortOrder;
+}
+
+class MenuItem {
+  const MenuItem({
+    required this.id,
+    required this.categoryId,
+    required this.name,
+    required this.description,
+    required this.priceKurus,
+    required this.available,
+    required this.sortOrder,
+  });
+
+  factory MenuItem.fromRow(DbRow row) => MenuItem(
+        id: _str(row['id']),
+        categoryId: _str(row['category_id']),
+        name: _str(row['name']),
+        description: row['description'] as String?,
+        priceKurus: _int(row['price_kurus']),
+        available: row['available'] as bool? ?? true,
+        sortOrder: _int(row['sort_order']),
+      );
+
+  final String id;
+  final String categoryId;
+  final String name;
+  final String? description;
+  final int priceKurus;
+  final bool available;
+  final int sortOrder;
+}
+
+class PaymentMethod {
+  const PaymentMethod({
+    required this.id,
+    required this.name,
+    required this.kind,
+    required this.sortOrder,
+  });
+
+  factory PaymentMethod.fromRow(DbRow row) => PaymentMethod(
+        id: _str(row['id']),
+        name: _str(row['name']),
+        kind: PaymentKind.parse(row['kind']),
+        sortOrder: _int(row['sort_order']),
+      );
+
+  final String id;
+  final String name;
+  final PaymentKind kind;
+  final int sortOrder;
+}
+
+class CustomerAccount {
+  const CustomerAccount({
+    required this.id,
+    required this.name,
+    required this.phone,
+    required this.note,
+    required this.balanceKurus,
+  });
+
+  factory CustomerAccount.fromRow(DbRow row) => CustomerAccount(
+        id: _str(row['id']),
+        name: _str(row['name']),
+        phone: row['phone'] as String?,
+        note: row['note'] as String?,
+        balanceKurus: _int(row['balance_kurus']),
+      );
+
+  final String id;
+  final String name;
+  final String? phone;
+  final String? note;
+
+  /// Pozitif: müşterinin borcu.
+  final int balanceKurus;
+}
+
+class AccountEntry {
+  const AccountEntry({
+    required this.id,
+    required this.amountKurus,
+    required this.note,
+    required this.createdAt,
+  });
+
+  factory AccountEntry.fromRow(DbRow row) => AccountEntry(
+        id: _str(row['id']),
+        amountKurus: _int(row['amount_kurus']),
+        note: row['note'] as String?,
+        createdAt: DateTime.parse(_str(row['created_at'])).toLocal(),
+      );
+
+  final String id;
+  final int amountKurus;
+  final String? note;
+  final DateTime createdAt;
+}
+
+/// Açık adisyonun özeti (order_summaries görünümü).
+class OrderSummary {
+  const OrderSummary({
+    required this.id,
+    required this.tableId,
+    required this.label,
+    required this.totalKurus,
+    required this.remainingKurus,
+    required this.itemCount,
+    required this.openedAt,
+  });
+
+  factory OrderSummary.fromRow(DbRow row) => OrderSummary(
+        id: _str(row['id']),
+        tableId: row['table_id'] as String?,
+        label: row['label'] as String?,
+        totalKurus: _int(row['total_kurus']),
+        remainingKurus: _int(row['remaining_kurus']),
+        itemCount: _int(row['item_count']),
+        openedAt: DateTime.parse(_str(row['opened_at'])).toLocal(),
+      );
+
+  final String id;
+  final String? tableId;
+  final String? label;
+  final int totalKurus;
+  final int remainingKurus;
+  final int itemCount;
+  final DateTime openedAt;
+}

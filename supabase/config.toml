@@ -1,0 +1,10 @@
+# Supabase CLI ayarları. Yalnız GitHub Actions'taki dağıtım için kullanılır.
+project_id = "sec-pos"
+
+# Yeni Supabase anahtarları (publishable/secret) JWT olmadığı için kapı
+# kontrolü kapalı; oturum doğrulaması fonksiyonların içinde yapılır.
+[functions.register-business]
+verify_jwt = false
+
+[functions.staff-admin]
+verify_jwt = false

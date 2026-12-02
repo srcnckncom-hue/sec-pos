@@ -1,0 +1,203 @@
+-- Yerel senaryo testi. Hata olursa ON_ERROR_STOP ile durur.
+\set ON_ERROR_STOP on
+
+-- İki işletme, her birinde personel.
+insert into auth.users (id) values
+  ('00000000-0000-0000-0000-00000000000a'),  -- A patron
+  ('00000000-0000-0000-0000-00000000000b'),  -- A garson
+  ('00000000-0000-0000-0000-00000000000c');  -- B patron
+
+select public.bootstrap_business('liman-cafe', 'Liman Cafe',
+  '00000000-0000-0000-0000-00000000000a', 'ahmet', 'Ahmet Yılmaz') as biz_a \gset
+select public.bootstrap_business('koy-rest', 'Koy Restoran',
+  '00000000-0000-0000-0000-00000000000c', 'mehmet', 'Mehmet Kaya') as biz_b \gset
+insert into public.staff (business_id, user_id, username, full_name, role)
+values (:'biz_a', '00000000-0000-0000-0000-00000000000b', 'ali', 'Ali Garson', 'waiter');
+
+-- ---- A patron olarak ----
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+
+select count(*) = 1 as sadece_kendi_isletmesi from public.businesses \gset
+\if :sadece_kendi_isletmesi
+\else
+  \echo 'HATA: işletme izolasyonu'
+  select 1/0 as test_basarisiz;
+\endif
+
+insert into public.areas (business_id, name, sort_order) values (:'biz_a', 'Salon', 1)
+  returning id as area_salon \gset
+insert into public.areas (business_id, name, sort_order) values (:'biz_a', 'Bahçe', 2)
+  returning id as area_bahce \gset
+insert into public.tables (business_id, area_id, name, sort_order)
+  values (:'biz_a', :'area_salon', 'Masa 1', 1) returning id as t1 \gset
+insert into public.tables (business_id, area_id, name, sort_order)
+  values (:'biz_a', :'area_bahce', 'Bahçe 1', 1) returning id as t2 \gset
+insert into public.menu_categories (business_id, name, station)
+  values (:'biz_a', 'İçecekler', 'bar') returning id as cat_icecek \gset
+insert into public.menu_items (business_id, category_id, name, price_kurus)
+  values (:'biz_a', :'cat_icecek', 'Çay', 2500) returning id as cay \gset
+insert into public.menu_items (business_id, category_id, name, price_kurus)
+  values (:'biz_a', :'cat_icecek', 'Kola', 6000) returning id as kola \gset
+
+-- B işletmesine yazmayı dene: reddedilmeli.
+select set_config('test.biz_b', :'biz_b', false);
+do $$
+begin
+  insert into public.areas (business_id, name)
+  values (current_setting('test.biz_b')::uuid, 'Sızma');
+  raise exception 'HATA: başka işletmeye yazılabildi';
+exception when insufficient_privilege or others then
+  if sqlerrm like 'HATA:%' then raise; end if;
+end $$;
+
+-- ---- Garson: sipariş ----
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+
+-- Garson menü ekleyememeli.
+do $$
+begin
+  insert into public.areas (business_id, name) values (public.app_business_id(), 'X');
+  raise exception 'HATA: garson bölüm ekledi';
+exception when others then
+  if sqlerrm like 'HATA:%' then raise; end if;
+end $$;
+
+select public.open_order(:'t1') as o1 \gset
+select public.open_order(:'t1') = :'o1' as ayni_adisyon \gset
+\if :ayni_adisyon
+\else
+  \echo 'HATA: open_order ikinci adisyon açtı'
+  select 1/0 as test_basarisiz;
+\endif
+
+select public.add_order_items(:'o1', jsonb_build_array(
+  jsonb_build_object('menu_item_id', :'cay', 'quantity', 4),
+  jsonb_build_object('menu_item_id', :'kola', 'quantity', 2, 'note', 'buzsuz')));
+
+select total_kurus, remaining_kurus, item_count from public.order_summaries where id = :'o1';
+
+-- Garson ödeme alamamalı.
+do $$
+begin
+  perform public.add_payment(
+    (select id from public.orders where status = 'open' limit 1),
+    (select id from public.payment_methods where kind = 'cash'), 100);
+  raise exception 'HATA: garson ödeme aldı';
+exception when others then
+  if sqlerrm like 'HATA:%' then raise; end if;
+end $$;
+
+select public.set_order_note(:'o1', 'Pencere kenarı');
+
+-- Adisyon ayır: 2 çay yeni adisyona.
+select id as cay_item from public.order_items where order_id = :'o1' and name = 'Çay' \gset
+select public.split_order(:'o1', jsonb_build_array(
+  jsonb_build_object('order_item_id', :'cay_item', 'quantity', 2))) as o2 \gset
+select label, total_kurus from public.order_summaries where table_id = :'t1' and status = 'open' order by label;
+
+-- ---- Patron: ödemeler ----
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+select id as nakit from public.payment_methods where kind = 'cash' \gset
+select id as kart from public.payment_methods where kind = 'card' \gset
+select id as cari from public.payment_methods where kind = 'account' \gset
+
+-- Kalem seçerek: 1 kola kartla.
+select id as kola_item from public.order_items where order_id = :'o1' and name = 'Kola' \gset
+select public.add_payment(:'o1', :'kart', null, 500, null,
+  jsonb_build_array(jsonb_build_object('order_item_id', :'kola_item', 'quantity', 1))) as p1;
+
+-- Fazla ödeme reddedilmeli.
+do $$
+begin
+  perform public.add_payment(
+    (select id from public.orders where label = 'A' and status = 'open'),
+    (select id from public.payment_methods where kind = 'cash'), 99999999);
+  raise exception 'HATA: fazla ödeme kabul edildi';
+exception when others then
+  if sqlerrm like 'HATA:%' then raise; end if;
+end $$;
+
+-- Kalanı nakit: adisyon kapanmalı.
+select public.add_payment(:'o1', :'nakit', public.order_remaining_kurus(:'o1')) as p2;
+select status = 'closed' as kapandi from public.orders where id = :'o1' \gset
+\if :kapandi
+\else
+  \echo 'HATA: adisyon kapanmadı'
+  select 1/0 as test_basarisiz;
+\endif
+
+-- B adisyonunu cariye aktar.
+insert into public.customer_accounts (business_id, name) values (:'biz_a', 'Belediye')
+  returning id as hesap \gset
+select public.add_payment(:'o2', :'cari', public.order_remaining_kurus(:'o2'), 0, :'hesap');
+select balance_kurus from public.account_balances where id = :'hesap';
+select public.record_account_payment(:'hesap', 2000, 'Kısmi tahsilat');
+select balance_kurus = 3000 as bakiye_dogru from public.account_balances where id = :'hesap' \gset
+\if :bakiye_dogru
+\else
+  \echo 'HATA: cari bakiye'
+  select 1/0 as test_basarisiz;
+\endif
+
+-- Taşıma + birleştirme.
+select public.open_order(:'t1') as o3 \gset
+select public.add_order_items(:'o3', jsonb_build_array(
+  jsonb_build_object('menu_item_id', :'cay', 'quantity', 3)));
+select public.open_order(:'t2') as o4 \gset
+select public.add_order_items(:'o4', jsonb_build_array(
+  jsonb_build_object('menu_item_id', :'kola', 'quantity', 1)));
+select public.move_order(:'o3', :'t2') = :'o4' as birlesti \gset
+\if :birlesti
+\else
+  \echo 'HATA: birleştirme'
+  select 1/0 as test_basarisiz;
+\endif
+select total_kurus = 13500 as toplam_dogru from public.order_summaries where id = :'o4' \gset
+\if :toplam_dogru
+\else
+  \echo 'HATA: birleşik toplam'
+  select 1/0 as test_basarisiz;
+\endif
+
+-- İptal (kısmi) + ikram + indirim.
+select id as cay3 from public.order_items where order_id = :'o4' and name = 'Çay' \gset
+select public.cancel_order_item(:'cay3', 1, 'Yanlış sipariş');
+select public.set_item_complimentary(:'cay3', true);
+select id as kola4 from public.order_items where order_id = :'o4' and name = 'Kola' \gset
+select public.set_item_discount(:'kola4', 1000);
+select total_kurus = 5000 as son_toplam from public.order_summaries where id = :'o4' \gset
+\if :son_toplam
+\else
+  \echo 'HATA: iptal/ikram/indirim toplamı'
+  select 1/0 as test_basarisiz;
+\endif
+
+-- B işletmesinin patronu A'nın verisini görmemeli.
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+select count(*) = 0 as izole from public.orders \gset
+\if :izole
+\else
+  \echo 'HATA: B, A siparişlerini görüyor'
+  select 1/0 as test_basarisiz;
+\endif
+select count(*) = 3 as b_odeme_yontemleri from public.payment_methods \gset
+\if :b_odeme_yontemleri
+\else
+  \echo 'HATA: B ödeme yöntemleri'
+  select 1/0 as test_basarisiz;
+\endif
+
+-- Anonim kullanıcı bootstrap çağıramamalı.
+reset role;
+set role anon;
+do $$
+begin
+  perform public.bootstrap_business('x-x-x', 'X', null, 'x1', 'X');
+  raise exception 'HATA: anon bootstrap çağırdı';
+exception when insufficient_privilege then null;
+end $$;
+reset role;
+
+select action, entity from public.audit_log order by id;
+\echo 'TÜM TESTLER GEÇTİ'

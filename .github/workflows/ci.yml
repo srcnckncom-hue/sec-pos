@@ -18,8 +18,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # TODO: Rehber'de sabit bir Flutter sürümü kullanılıyorsa
-      # channel yerine flutter-version ile aynı sürüm yazılacak.
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -36,3 +34,34 @@ jobs:
 
       - name: Testler
         run: flutter test
+
+  database:
+    name: Veritabanı testi
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: postgres
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Şema + senaryo testleri
+        run: |
+          psql -q -v ON_ERROR_STOP=1 -f supabase/tests/local_stub.sql
+          for f in supabase/migrations/*.sql; do
+            echo "== $f"
+            psql -q -v ON_ERROR_STOP=1 -f "$f"
+          done
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/scenario.sql > /tmp/senaryo.log || { tail -n 40 /tmp/senaryo.log; exit 1; }
+          tail -n 5 /tmp/senaryo.log

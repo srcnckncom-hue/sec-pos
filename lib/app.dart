@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import 'core/config/env.dart';
+import 'core/theme/app_spacing.dart';
 import 'core/theme/app_theme.dart';
-import 'features/design_preview/design_preview_screen.dart';
+import 'features/auth/auth_gate.dart';
 
 class SecPosApp extends StatelessWidget {
   const SecPosApp({super.key});
@@ -14,8 +16,34 @@ class SecPosApp extends StatelessWidget {
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       themeMode: ThemeMode.light,
-      // TODO(adım 2): Giriş (işletme + PIN) ekranı gelince burası değişecek.
-      home: const DesignPreviewScreen(),
+      home: Env.isConfigured ? const AuthGate() : const ConfigMissingScreen(),
+    );
+  }
+}
+
+/// Derlemeye Supabase adresi/anahtarı verilmemişse gösterilir.
+class ConfigMissingScreen extends StatelessWidget {
+  const ConfigMissingScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const Scaffold(
+      body: Center(
+        child: Padding(
+          padding: EdgeInsets.all(AppSpacing.xl),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('SEC POS', style: TextStyle(fontSize: 28)),
+              SizedBox(height: AppSpacing.md),
+              Text(
+                'Ayar eksik: sunucu adresi bu derlemeye eklenmemiş.',
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

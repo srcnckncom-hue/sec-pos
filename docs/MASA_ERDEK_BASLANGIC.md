@@ -60,6 +60,8 @@ Kafe ve restoranlar için **QR menü + garson çağırma + adisyon (masa, sipari
 - **Para hesapları kuruş cinsinden tam sayı** (ondalık hatası olmasın).
 - **Bildirim**: Firebase Cloud Messaging (garsona "hazır", kasaya "hesap istendi").
 - **CI**: yalnız **GitHub Actions** (Codemagic kullanılmıyor, 02.12.2026 kararı). Her push'ta analiz + test; iOS derleme macOS makinesinde, imzalama `codemagic-cli-tools` (açık kaynak araç) + App Store Connect API anahtarıyla, TestFlight'a otomatik yükleme. Android Play iç test de Actions'ta yapılacak.
+- **iOS makinesi:** `runs-on: macos-26-intel`. 02.12.2026'da arm64 Mac makinelerinde (macos-latest, macos-26) GitHub kapasite sorunu yüzünden işler hiç başlamadı; Intel makinede çalıştı. Kapasite düzelince arm64'e dönülebilir (daha hızlı).
+- **İlk iOS derlemesi** 02.12.2026'da TestFlight'a gönderildi (1. adımın iOS kısmı tamam).
 - Gizli anahtarlar repoya girmez; `--dart-define-from-file`, CI secrets.
 
 ## 7. Veri modeli (taslak)
@@ -90,6 +92,17 @@ Kafe ve restoranlar için **QR menü + garson çağırma + adisyon (masa, sipari
 - **GitHub repo:** `sec-pos` (private). Dart paket adı: `sec_pos`.
 - **Google Play Console:** hesap **var**.
 - **Tasarım:** Rehber'den ayrı, **yeni kimlik** (renk + font 1. adımda önerilecek).
+
+## 10b. Kararlar (02.12.2026, adım 2)
+- **Giriş:** işletme kodu + kullanıcı adı + şifre (PIN yerine). Kod cihazda hatırlanır.
+- **Roller:** hazır roller: Patron, Kasa, Garson, Mutfak/Bar.
+- **Masa bölme:** ikisi de: hesabı paylaştırma (eşit / kalem seçerek) + adisyonu ayırma (aynı masada A/B adisyonu).
+- **Ödeme yöntemleri:** işletme kendisi ekler; türler Nakit, Kart, Cari, Diğer. Varsayılan: Nakit, Kredi Kartı, Cari.
+- **Cari hesap:** adisyon cariye aktarılabilir, tahsilat alınabilir. Cari hesapta ad/telefon tutulur, bu yüzden KVKK aydınlatma metninde cari müşteri verisi de anılmalı (eski "müşteri verisi tutulmaz" ifadesi yalnız QR için geçerli).
+- **Masa taşıma:** hedef masada açık adisyon varsa ikisi birleşir.
+- **Supabase:** Rehber'le aynı hesapta ayrı proje. Şema ve fonksiyonlar GitHub Actions ile dağıtılır.
+- **Teslimat planı:** T1 = şema + giriş + menü + yönetim ekranları; T2 = sipariş ekranı ve işlemleri (taşıma, ödeme, kalem seçerek ödeme, cariye aktarma, not, bölme).
+- **Android TODO:** yayın derlemesinden önce `android/app/src/main/AndroidManifest.xml` içine INTERNET izni eklenmeli.
 
 ## 11. Hâlâ beklenen bilgiler
 1. **Pilot işletme**: ilk 1–2 kafe/restoran; masa sayısı, mutfak/bar ayrı mı, fiş yazıcısı var mı?

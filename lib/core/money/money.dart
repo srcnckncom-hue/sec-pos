@@ -15,5 +15,34 @@ String formatKurus(int kurus, {String symbol = '₺'}) {
   }
 
   final sign = negative ? '-' : '';
-  return '$sign$grouped,$kurusPart $symbol';
+  final suffix = symbol.isEmpty ? '' : ' $symbol';
+  return '$sign$grouped,$kurusPart$suffix';
+}
+
+/// Kullanıcının yazdığı tutarı kuruşa çevirir. Hatalıysa null.
+///
+/// Kabul edilenler: `12`, `12,5`, `12,50`, `1.234,50`, `12.50`, `₺ 12,50`.
+/// Virgül varsa ondalık ayracı odur, noktalar binlik sayılır.
+int? parseKurus(String input) {
+  var text = input.replaceAll('₺', '').replaceAll('TL', '').replaceAll(' ', '');
+  if (text.isEmpty) return null;
+
+  if (text.contains(',')) {
+    text = text.replaceAll('.', '').replaceAll(',', '.');
+  } else if ('.'.allMatches(text).length > 1) {
+    text = text.replaceAll('.', '');
+  }
+
+  final match = RegExp(r'^(\d+)(?:\.(\d{1,2}))?$').firstMatch(text);
+  if (match == null) return null;
+  final lira = int.parse(match.group(1)!);
+  final fraction = (match.group(2) ?? '').padRight(2, '0');
+  return lira * 100 + int.parse(fraction);
+}
+
+/// Formlarda tutarı düzenlerken gösterilecek yazı (sembolsüz, binliksiz).
+String kurusToInput(int kurus) {
+  final lira = kurus ~/ 100;
+  final rest = kurus % 100;
+  return rest == 0 ? '$lira' : '$lira,${rest.toString().padLeft(2, '0')}';
 }

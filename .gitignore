@@ -49,3 +49,7 @@ key.properties
 *.p8
 *.p12
 *.mobileprovision
+
+# Supabase CLI geçici dosyaları
+supabase/.temp/
+supabase/.branches/

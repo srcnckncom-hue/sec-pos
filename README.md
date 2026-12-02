@@ -4,7 +4,7 @@ Kafe ve restoranlar için QR menü, garson çağırma ve adisyon sistemi.
 Proje belgesi: [`docs/MASA_ERDEK_BASLANGIC.md`](docs/MASA_ERDEK_BASLANGIC.md)
 
 - Paket kimliği: `com.secpos.app` (iOS + Android)
-- Flutter + Riverpod 3, Supabase (adım 2'de eklenecek)
+- Flutter + Riverpod 3, Supabase (Auth + Postgres + Edge Functions)
 - Para her yerde **kuruş cinsinden tam sayı** (`lib/core/money/money.dart`)
 
 ## Klasörler
@@ -14,6 +14,14 @@ Proje belgesi: [`docs/MASA_ERDEK_BASLANGIC.md`](docs/MASA_ERDEK_BASLANGIC.md)
 | `lib/core/theme/` | Tasarım sistemi: renkler, boşluklar, tema, durum renkleri |
 | `lib/core/money/` | Kuruş ↔ ekran gösterimi |
 | `lib/core/config/` | `--dart-define-from-file` ile gelen ayarlar |
+| `lib/data/` | Veri modelleri ve okuma sağlayıcıları |
+| `lib/features/auth/` | Giriş (işletme kodu + kullanıcı adı + şifre), işletme kaydı |
+| `lib/features/home/` | Ana ekran (açık masalar + bölüm sekmeleri), sol menü |
+| `lib/features/management/` | Bölüm/masa, ürün/kategori, personel, ödeme yöntemi, cari |
+| `supabase/migrations/` | Veritabanı şeması, RLS, RPC'ler |
+| `supabase/functions/` | `register-business`, `staff-admin` |
+| `supabase/tests/` | Şema senaryo testleri (CI'da PostgreSQL üzerinde çalışır) |
+| `.github/workflows/supabase-deploy.yml` | Şema + fonksiyonları Supabase'e gönderir |
 | `lib/features/` | Ekranlar (özellik başına bir klasör) |
 | `env/example.json` | Ayar şablonu. Gerçek `env/*.json` dosyaları repoya girmez |
 | `.github/workflows/ci.yml` | Her push'ta analiz + test |
@@ -26,6 +34,18 @@ Proje belgesi: [`docs/MASA_ERDEK_BASLANGIC.md`](docs/MASA_ERDEK_BASLANGIC.md)
 flutter pub get
 flutter run --dart-define-from-file=env/example.json
 ```
+
+## Supabase
+
+- Giriş: personel e-postası `kullanici@isletme-kodu.secpos.app` biçiminde
+  sunucuda üretilir; kullanıcı yalnız işletme kodu + kullanıcı adı + şifre görür.
+- Roller: `owner` (Patron), `cashier` (Kasa), `waiter` (Garson), `kitchen` (Mutfak/Bar).
+- Adisyon ve ödeme yazma işlemleri yalnız RPC'lerle yapılır (`open_order`,
+  `add_order_items`, `add_payment`, `split_order`, `move_order` ...).
+- Silme işlemleri geçmiş bozulmasın diye `active=false` yapar.
+
+GitHub secrets: `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_REF`, `SUPABASE_DB_PASSWORD`.
+`ENV_JSON` içine `SUPABASE_URL` ve `SUPABASE_ANON_KEY` (publishable key) yazılır.
 
 ## iOS TestFlight (GitHub Actions)
 
