@@ -316,12 +316,11 @@ class _Chip extends StatelessWidget {
 // ------------------------------------------------------------ ortak parçalar
 
 class _Row extends StatelessWidget {
-  const _Row({required this.label, required this.value, required this.color, this.bold = true});
+  const _Row({required this.label, required this.value, required this.color});
 
   final String label;
   final String value;
   final Color color;
-  final bool bold;
 
   @override
   Widget build(BuildContext context) {
@@ -336,7 +335,7 @@ class _Row extends StatelessWidget {
             value,
             style: TextStyle(
               fontSize: 17,
-              fontWeight: bold ? FontWeight.w800 : FontWeight.w500,
+              fontWeight: FontWeight.w800,
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),

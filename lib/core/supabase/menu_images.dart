@@ -11,7 +11,7 @@ String? menuImageUrl(String? path) =>
 
 /// Galeriden (ya da kameradan) fotoğraf seçip küçültür ve yükler.
 /// Dönen değer depo yolu; vazgeçilirse null.
-/// Yol: <business_id>/<klasör>/<id>-<zaman>.jpg (eski önbellek görünmesin diye zamanlı).
+/// Yol: `business_id/klasör/id-zaman.jpg` (eski önbellek görünmesin diye zamanlı).
 Future<String?> pickAndUploadMenuImage({
   required String businessId,
   required String folder,
