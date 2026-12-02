@@ -111,6 +111,14 @@ Kafe ve restoranlar için **QR menü + garson çağırma + adisyon (masa, sipari
 - **Sipariş ekranı (T2) teslim edildi:** ürün ekle, ödeme (eşit bölme, bahşiş, para üstü), kalem seçerek ödeme, cariye aktar, masa taşı/birleştir, adisyonu ayır (A/B), not, iptal/ikram/indirim, servis edildi; canlı güncelleme (Realtime).
 - **iOS yükleme:** Apple geçici hata verirse 3 kez dener; olmazsa "iOS yalnız yükle" işiyle derlemeden yeniden gönderilir.
 
+## 10d. Sipariş ekranı tasarımı (02.12.2026, gece)
+- Kullanıcının gösterdiği örneğe göre **tek ekran**: üstte geri + masa rozeti + ürün arama; solda fotoğraflı ana kategoriler (en üstte Favoriler); sağ üstte alt kategori + ürün kartları; sağ altta adisyon; altta Hesabı Kapat (yeşil), Sil (kırmızı), Diğer, Taşı, Cari, Yazdır.
+- Ürüne dokununca adisyona **"Gönderilmedi"** olarak eklenir; **Siparişi gönder** ile kaydedilir. Gönderilmemiş ürün varken çıkışta uyarır.
+- **Alt kategoriler** (tek seviye), **kategori/ürün fotoğrafı** (Supabase Storage, `menu-images` kovası, `<business_id>/...` yolu, yalnız patron yükler), **favori ürün**.
+- Fotoğrafı olmayan kategori/ürün: addan renkli harf kutusu.
+- Yazdır düğmesi yer tutucu; yazıcı ayarları sonraki adım.
+- iOS fotoğraf izni metinleri derleme sırasında Info.plist'e yazılır (ios-testflight.yml).
+
 ## 11. Hâlâ beklenen bilgiler
 1. **Pilot işletme**: ilk 1–2 kafe/restoran; masa sayısı, mutfak/bar ayrı mı, fiş yazıcısı var mı?
 2. "SEC POS" adının App Store / Google Play'de ve marka olarak boşta olduğu kontrol edilecek.

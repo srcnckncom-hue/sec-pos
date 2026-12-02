@@ -150,6 +150,8 @@ class MenuCategory {
     required this.name,
     required this.station,
     required this.sortOrder,
+    this.parentId,
+    this.imagePath,
   });
 
   factory MenuCategory.fromRow(DbRow row) => MenuCategory(
@@ -157,12 +159,20 @@ class MenuCategory {
         name: _str(row['name']),
         station: Station.parse(row['station']),
         sortOrder: _int(row['sort_order']),
+        parentId: row['parent_id'] as String?,
+        imagePath: row['image_path'] as String?,
       );
 
   final String id;
   final String name;
   final Station station;
   final int sortOrder;
+
+  /// Alt kategoriyse üst kategorinin id'si.
+  final String? parentId;
+
+  /// Fotoğrafın depo yolu (menu-images kovasında).
+  final String? imagePath;
 }
 
 class MenuItem {
@@ -174,6 +184,8 @@ class MenuItem {
     required this.priceKurus,
     required this.available,
     required this.sortOrder,
+    this.imagePath,
+    this.isFavorite = false,
   });
 
   factory MenuItem.fromRow(DbRow row) => MenuItem(
@@ -184,6 +196,8 @@ class MenuItem {
         priceKurus: _int(row['price_kurus']),
         available: row['available'] as bool? ?? true,
         sortOrder: _int(row['sort_order']),
+        imagePath: row['image_path'] as String?,
+        isFavorite: row['is_favorite'] as bool? ?? false,
       );
 
   final String id;
@@ -193,6 +207,8 @@ class MenuItem {
   final int priceKurus;
   final bool available;
   final int sortOrder;
+  final String? imagePath;
+  final bool isFavorite;
 }
 
 class PaymentMethod {

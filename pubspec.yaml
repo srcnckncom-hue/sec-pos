@@ -2,7 +2,7 @@ name: sec_pos
 description: "SEC POS: kafe ve restoranlar için QR menü, garson çağırma ve adisyon."
 publish_to: "none"
 
-version: 0.2.0+1
+version: 0.3.0+1
 
 environment:
   sdk: ^3.9.0
@@ -13,6 +13,7 @@ dependencies:
   flutter_riverpod: ^3.0.0
   supabase_flutter: ^2.8.0
   shared_preferences: ^2.3.0
+  image_picker: ^1.1.2
 
 dev_dependencies:
   flutter_test:

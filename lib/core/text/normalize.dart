@@ -42,3 +42,7 @@ bool isValidUsername(String username) =>
     username.length >= 2 &&
     username.length <= 30 &&
     _usernamePattern.hasMatch(username);
+
+/// Aramada büyük/küçük harf ve Türkçe karakter farkını yok sayar:
+/// "ŞİŞE" ile "sise" eşleşir.
+String foldForSearch(String input) => _ascii(input.trim());

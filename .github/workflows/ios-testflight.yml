@@ -80,11 +80,12 @@ jobs:
           flutter analyze --no-fatal-infos
           flutter test
 
-      - name: Şifreleme beyanı (yalnız HTTPS; TestFlight sorusunu atlar)
+      - name: Info.plist ayarları (şifreleme beyanı, fotoğraf izni)
         run: |
           PLIST=ios/Runner/Info.plist
-          /usr/libexec/PlistBuddy -c "Set :ITSAppUsesNonExemptEncryption false" "$PLIST" 2>/dev/null \
-            || /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" "$PLIST"
+          plutil -replace ITSAppUsesNonExemptEncryption -bool NO "$PLIST"
+          plutil -replace NSPhotoLibraryUsageDescription -string "Menüdeki kategori ve ürünlere fotoğraf eklemek için galeriye erişim gerekir." "$PLIST"
+          plutil -replace NSCameraUsageDescription -string "Menüdeki ürünlerin fotoğrafını çekmek için kamera gerekir." "$PLIST"
 
       - name: Sertifika ve profil
         run: |

@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/money/money.dart';
+import '../../core/supabase/menu_images.dart';
 import '../../core/supabase/realtime.dart';
+import '../../core/text/normalize.dart';
+import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/status_colors.dart';
 import '../../core/widgets/async_view.dart';
@@ -13,10 +16,14 @@ import '../../data/order_models.dart';
 import '../../data/providers.dart';
 import '../auth/session.dart';
 import 'item_select_sheet.dart';
-import 'menu_picker_screen.dart';
 import 'payment_sheet.dart';
 
-/// Masa içi: adisyon kalemleri, toplamlar ve tüm masa işlemleri.
+const _favorites = '__favoriler__';
+
+/// Masa içi tek ekran: solda ana kategoriler, sağ üstte alt kategori ve
+/// ürün kartları, sağ altta adisyon ve işlem düğmeleri.
+/// Ürüne dokunulunca adisyona "gönderilmedi" olarak eklenir; "Siparişi
+/// gönder" ile mutfağa/bara gider.
 class OrderScreen extends ConsumerStatefulWidget {
   const OrderScreen({super.key, required this.table});
 
@@ -27,11 +34,17 @@ class OrderScreen extends ConsumerStatefulWidget {
 }
 
 class _OrderScreenState extends ConsumerState<OrderScreen> {
+  final Map<String, CartLine> _cart = {};
+  final _search = TextEditingController();
+  String? _rootId;
+  final List<String> _path = [];
   String? _selectedOrderId;
   bool _busy = false;
   OrderChangesSubscription? _subscription;
 
   String get _tableId => widget.table.id;
+  int get _cartCount => _cart.values.fold(0, (sum, l) => sum + l.quantity);
+  int get _cartTotal => _cart.values.fold(0, (sum, l) => sum + l.totalKurus);
 
   @override
   void initState() {
@@ -51,6 +64,7 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
   @override
   void dispose() {
     _subscription?.close();
+    _search.dispose();
     super.dispose();
   }
 
@@ -59,7 +73,6 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
     ref.invalidate(openOrdersProvider);
   }
 
-  /// İşlemi çalıştırır, hata varsa gösterir, sonra yeniler.
   Future<bool> _run(Future<void> Function() action, {String? success}) async {
     setState(() => _busy = true);
     final ok = await runAction(context, action, success: success);
@@ -68,18 +81,61 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
     return ok;
   }
 
-  // ------------------------------------------------------------ işlemler
+  // ------------------------------------------------------------- sepet
 
-  Future<void> _addItems(TableOrder? order) async {
-    final cart = await Navigator.of(context).push<List<CartLine>>(
-      MaterialPageRoute(builder: (_) => MenuPickerScreen(title: widget.table.name)),
+  void _addToCart(MenuItem item) {
+    if (!item.available) {
+      showMessage(context, '${item.name} stokta yok');
+      return;
+    }
+    setState(() {
+      final line = _cart[item.id];
+      if (line == null) {
+        _cart[item.id] = CartLine(item: item);
+      } else {
+        line.quantity++;
+      }
+    });
+  }
+
+  void _changeCart(CartLine line, int delta) {
+    setState(() {
+      line.quantity += delta;
+      if (line.quantity <= 0) _cart.remove(line.item.id);
+    });
+  }
+
+  Future<void> _cartNote(CartLine line) async {
+    final note = await nameDialog(
+      context,
+      title: '${line.item.name} notu',
+      label: 'ör. Az şekerli, buzsuz',
+      initial: line.note ?? '',
+      allowEmpty: true,
     );
-    if (cart == null || cart.isEmpty || !mounted) return;
-    await _run(() async {
+    if (note != null && mounted) setState(() => line.note = note);
+  }
+
+  Future<void> _sendCart(TableOrder? order) async {
+    if (_cart.isEmpty) return;
+    final lines = _cart.values.toList();
+    final ok = await _run(() async {
       final orderId = order?.id ?? await openOrder(_tableId);
-      await addOrderItems(orderId, cart);
+      await addOrderItems(orderId, lines);
       _selectedOrderId = orderId;
     }, success: 'Sipariş gönderildi');
+    if (ok && mounted) setState(_cart.clear);
+  }
+
+  // ---------------------------------------------------------- işlemler
+
+  Future<void> _closeBill(TableOrder order) async {
+    if (order.remainingKurus <= 0) {
+      final ok = await _run(() => closeOrder(order.id), success: 'Adisyon kapatıldı');
+      if (ok) await _afterClose();
+      return;
+    }
+    await _pay(order);
   }
 
   Future<void> _pay(TableOrder order, {PaymentKind? kind}) async {
@@ -87,7 +143,7 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
       context,
       remainingKurus: order.remainingKurus,
       initialKind: kind,
-      title: kind == PaymentKind.account ? 'Cariye aktar' : 'Ödeme al',
+      title: kind == PaymentKind.account ? 'Cariye aktar' : 'Hesabı kapat',
     );
     if (request == null || !mounted) return;
     await _submitPayment(order, request);
@@ -113,11 +169,7 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
     await _submitPayment(order, request, items: items);
   }
 
-  Future<void> _submitPayment(
-    TableOrder order,
-    PaymentRequest request, {
-    Map<String, int>? items,
-  }) async {
+  Future<void> _submitPayment(TableOrder order, PaymentRequest request, {Map<String, int>? items}) async {
     PaymentResult? result;
     final ok = await _run(() async {
       result = await addPayment(
@@ -132,11 +184,43 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
     if (!ok || !mounted || result == null) return;
     if (result!.closed) {
       showMessage(context, 'Hesap kapandı (${request.method.name} ${formatKurus(result!.amountKurus)})');
-      _selectedOrderId = null;
-      await _popIfEmpty();
+      await _afterClose();
     } else {
       showMessage(context, 'Ödeme alındı. Kalan: ${formatKurus(result!.remainingKurus)}');
     }
+  }
+
+  Future<void> _afterClose() async {
+    _selectedOrderId = null;
+    final orders = await ref.read(tableOrdersProvider(_tableId).future);
+    if (orders.isEmpty && _cart.isEmpty && mounted) Navigator.of(context).pop();
+  }
+
+  Future<void> _trash(TableOrder? order, StaffSession session) async {
+    if (_cart.isNotEmpty) {
+      setState(_cart.clear);
+      return;
+    }
+    if (order == null || !session.canTakePayment) return;
+    final items = await showItemSelectSheet(
+      context,
+      title: 'İptal edilecek kalemler',
+      confirmLabel: 'Devam',
+      lines: order.lines,
+    );
+    if (items == null || items.isEmpty || !mounted) return;
+    final reason = await nameDialog(
+      context,
+      title: 'İptal sebebi',
+      label: 'ör. Yanlış sipariş',
+      allowEmpty: true,
+    );
+    if (reason == null || !mounted) return;
+    await _run(() async {
+      for (final entry in items.entries) {
+        await cancelOrderItem(entry.key, entry.value, reason);
+      }
+    }, success: 'İptal edildi');
   }
 
   Future<void> _split(TableOrder order) async {
@@ -161,7 +245,6 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
       builder: (_) => _MoveTableSheet(currentTableId: _tableId),
     );
     if (target == null || !mounted) return;
-
     final occupied = (ref.read(openOrdersProvider).value ?? const <OrderSummary>[])
         .any((o) => o.tableId == target.id);
     if (occupied) {
@@ -174,14 +257,8 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
       );
       if (!confirmed || !mounted) return;
     }
-    final ok = await _run(
-      () => moveOrder(order.id, target.id),
-      success: '${target.name} masasına taşındı',
-    );
-    if (ok) {
-      _selectedOrderId = null;
-      await _popIfEmpty();
-    }
+    final ok = await _run(() => moveOrder(order.id, target.id), success: '${target.name} masasına taşındı');
+    if (ok) await _afterClose();
   }
 
   Future<void> _editNote(TableOrder order) async {
@@ -196,35 +273,69 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
     await _run(() => setOrderNote(order.id, note));
   }
 
-  Future<void> _close(TableOrder order) async {
-    final confirmed = await confirmDialog(
-      context,
-      title: 'Adisyonu kapat',
-      message: order.hasItems
-          ? 'Ödenecek tutar kalmadı. Adisyon kapatılsın mı?'
-          : 'Adisyonda ürün yok. Kapatılsın mı?',
-      confirmLabel: 'Kapat',
-      destructive: false,
+  Future<void> _more(TableOrder? order, StaffSession session) async {
+    final hasOrder = order?.hasItems ?? false;
+    final remaining = order?.remainingKurus ?? 0;
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (session.canTakePayment && hasOrder && remaining > 0) ...[
+              ListTile(
+                leading: const Icon(Icons.payments_outlined),
+                title: const Text('Kısmi ödeme al'),
+                subtitle: const Text('Tutar, eşit bölme, bahşiş'),
+                onTap: () => Navigator.of(context).pop('pay'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.checklist),
+                title: const Text('Kalem seçerek öde'),
+                onTap: () => Navigator.of(context).pop('items'),
+              ),
+            ],
+            if (session.canTakeOrders && hasOrder)
+              ListTile(
+                leading: const Icon(Icons.call_split),
+                title: const Text('Adisyonu ayır'),
+                onTap: () => Navigator.of(context).pop('split'),
+              ),
+            if (session.canTakeOrders && order != null)
+              ListTile(
+                leading: const Icon(Icons.sticky_note_2_outlined),
+                title: const Text('Masa notu'),
+                onTap: () => Navigator.of(context).pop('note'),
+              ),
+            ListTile(
+              leading: const Icon(Icons.refresh),
+              title: const Text('Yenile'),
+              onTap: () => Navigator.of(context).pop('reload'),
+            ),
+          ],
+        ),
+      ),
     );
-    if (!confirmed || !mounted) return;
-    final ok = await _run(() => closeOrder(order.id), success: 'Adisyon kapatıldı');
-    if (ok) {
-      _selectedOrderId = null;
-      await _popIfEmpty();
+    if (action == null || !mounted) return;
+    switch (action) {
+      case 'pay':
+        await _pay(order!);
+      case 'items':
+        await _payByItems(order!);
+      case 'split':
+        await _split(order!);
+      case 'note':
+        await _editNote(order!);
+      case 'reload':
+        _reload();
     }
   }
 
-  /// Masada başka açık adisyon kalmadıysa ana ekrana döner.
-  Future<void> _popIfEmpty() async {
-    final orders = await ref.read(tableOrdersProvider(_tableId).future);
-    if (orders.isEmpty && mounted) Navigator.of(context).pop();
-  }
-
-  Future<void> _lineActions(TableOrder order, OrderLine line, StaffSession session) async {
+  Future<void> _lineActions(OrderLine line, StaffSession session) async {
     if (line.isCancelled) return;
     final canManage = session.canTakePayment;
     final paid = line.paidQuantity > 0;
-
     final action = await showModalBottomSheet<_LineAction>(
       context: context,
       showDragHandle: true,
@@ -233,8 +344,7 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              title: Text('${line.quantity} × ${line.name}',
-                  style: Theme.of(context).textTheme.titleMedium),
+              title: Text('${line.quantity} × ${line.name}', style: Theme.of(context).textTheme.titleMedium),
               subtitle: Text(line.status.label),
             ),
             const Divider(height: 1),
@@ -262,17 +372,11 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
                 title: Text(line.discountKurus > 0 ? 'İndirimi değiştir' : 'İndirim yap'),
                 onTap: () => Navigator.of(context).pop(_LineAction.discount),
               ),
-            if (paid)
-              const ListTile(
-                leading: Icon(Icons.info_outline),
-                title: Text('Ödemesi alınmış kalemde ikram/indirim yapılamaz.'),
-              ),
           ],
         ),
       ),
     );
     if (action == null || !mounted) return;
-
     switch (action) {
       case _LineAction.served:
         await _run(() => setItemStatus(line.id, ItemStatus.served));
@@ -295,148 +399,900 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
     }
   }
 
-  // ------------------------------------------------------------ görünüm
+  // ----------------------------------------------------------- görünüm
 
   @override
   Widget build(BuildContext context) {
     final session = ref.watch(staffSessionProvider).value;
-    final ordersAsync = ref.watch(tableOrdersProvider(_tableId));
+    final orders = ref.watch(tableOrdersProvider(_tableId));
+    final categories = ref.watch(menuCategoriesProvider).value ?? const <MenuCategory>[];
+    final items = ref.watch(menuItemsProvider).value ?? const <MenuItem>[];
+    if (session == null) return const Scaffold();
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.table.name),
-        actions: [
-          IconButton(tooltip: 'Yenile', icon: const Icon(Icons.refresh), onPressed: _reload),
-        ],
-        bottom: _busy
-            ? const PreferredSize(
-                preferredSize: Size.fromHeight(3),
-                child: LinearProgressIndicator(minHeight: 3),
-              )
-            : null,
-      ),
-      body: session == null
-          ? const SizedBox.shrink()
-          : AsyncView<List<TableOrder>>(
-              value: ordersAsync,
-              onRetry: _reload,
-              builder: (orders) {
-                if (orders.isEmpty) return _emptyTable(session);
-                final order = orders.firstWhere(
-                  (o) => o.id == _selectedOrderId,
-                  orElse: () => orders.first,
-                );
-                return _orderView(orders, order, session);
-              },
-            ),
+    final orderList = orders.value ?? const <TableOrder>[];
+    final order = orderList.isEmpty
+        ? null
+        : orderList.firstWhere((o) => o.id == _selectedOrderId, orElse: () => orderList.first);
+
+    final ids = {for (final c in categories) c.id};
+    final roots = categories.where((c) => c.parentId == null || !ids.contains(c.parentId)).toList();
+    final hasFavorites = items.any((i) => i.isFavorite);
+    final rootId = _rootId ?? (hasFavorites ? _favorites : roots.firstOrNull?.id);
+
+    final menu = _MenuArea(
+      categories: categories,
+      items: items,
+      rootId: rootId,
+      path: _path,
+      query: _search.text,
+      cart: _cart,
+      onOpenCategory: (id) => setState(() => _path.add(id)),
+      onBack: () => setState(() {
+        if (_path.isNotEmpty) _path.removeLast();
+      }),
+      onAdd: session.canTakeOrders ? _addToCart : null,
     );
-  }
 
-  Widget _emptyTable(StaffSession session) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const EmptyState(icon: Icons.table_restaurant_outlined, message: 'Masa boş.'),
-          if (session.canTakeOrders)
-            FilledButton.icon(
-              onPressed: _busy ? null : () => _addItems(null),
-              icon: const Icon(Icons.add),
-              label: const Text('Sipariş al'),
-            ),
-        ],
-      ),
+    final panel = _OrderPanel(
+      orders: orderList,
+      order: order,
+      loading: orders.isLoading && !orders.hasValue,
+      error: orders.hasError ? orders.error : null,
+      cart: _cart.values.toList(),
+      cartCount: _cartCount,
+      cartTotal: _cartTotal,
+      session: session,
+      busy: _busy,
+      onSelectOrder: (id) => setState(() => _selectedOrderId = id),
+      onCartChange: _changeCart,
+      onCartNote: _cartNote,
+      onLineTap: (line) => _lineActions(line, session),
+      onSend: () => _sendCart(order),
+      onCloseBill: order == null ? null : () => _closeBill(order),
+      onTrash: () => _trash(order, session),
+      onMore: () => _more(order, session),
+      onMove: order == null || !order.hasItems ? null : () => _move(order),
+      onAccount: order == null || order.remainingKurus <= 0
+          ? null
+          : () => _pay(order, kind: PaymentKind.account),
+      onPrint: () => showMessage(context, 'Yazıcı ayarları bir sonraki adımda eklenecek.'),
     );
-  }
 
-  Widget _orderView(List<TableOrder> orders, TableOrder order, StaffSession session) {
-    final theme = Theme.of(context);
-    final active = order.lines.where((l) => !l.isCancelled).toList();
-    final cancelled = order.lines.where((l) => l.isCancelled).toList();
+    final categoryColumn = _CategoryColumn(
+      roots: roots,
+      selectedId: rootId,
+      showFavorites: hasFavorites,
+      onSelect: (id) => setState(() {
+        _rootId = id;
+        _path.clear();
+        _search.clear();
+      }),
+    );
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (orders.length > 1)
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, 0),
-            child: Row(
-              children: [
-                for (final o in orders)
-                  Padding(
-                    padding: const EdgeInsets.only(right: AppSpacing.sm),
-                    child: ChoiceChip(
-                      label: Text('Adisyon ${o.label ?? ''} · ${formatKurus(o.remainingKurus)}'),
-                      selected: o.id == order.id,
-                      onSelected: (_) => setState(() => _selectedOrderId = o.id),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        if (order.note != null)
-          Container(
-            margin: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, 0),
-            padding: const EdgeInsets.all(AppSpacing.md),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.secondary.withValues(alpha: 0.18),
-              borderRadius: BorderRadius.circular(AppRadius.md),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.sticky_note_2_outlined, size: 20),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(child: Text(order.note!)),
-              ],
-            ),
-          ),
-        Expanded(
-          child: RefreshIndicator(
-            onRefresh: () async {
-              _reload();
-              await ref.read(tableOrdersProvider(_tableId).future);
-            },
-            child: ListView(
-              children: [
-                if (active.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.all(AppSpacing.xl),
-                    child: Text('Bu adisyonda ürün yok.', textAlign: TextAlign.center),
-                  ),
-                for (final line in active)
-                  _LineTile(line: line, onTap: () => _lineActions(order, line, session)),
-                if (cancelled.isNotEmpty) ...[
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, 0),
-                    child: Text('İptal edilenler', style: theme.textTheme.labelMedium),
-                  ),
-                  for (final line in cancelled) _LineTile(line: line, onTap: null),
-                ],
-              ],
-            ),
+    return PopScope(
+      canPop: _cart.isEmpty,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        final leave = await confirmDialog(
+          context,
+          title: 'Gönderilmemiş ürünler',
+          message: 'Sepetteki $_cartCount ürün gönderilmedi. Çıkılsın mı?',
+          confirmLabel: 'Çık',
+        );
+        if (leave && mounted) {
+          setState(_cart.clear);
+          Navigator.of(this.context).pop();
+        }
+      },
+      child: Scaffold(
+        body: SafeArea(
+          child: Column(
+            children: [
+              _TopBar(
+                tableName: widget.table.name,
+                search: _search,
+                busy: _busy,
+                onSearch: () => setState(() {}),
+                onRefresh: _reload,
+              ),
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final wide = constraints.maxWidth >= 900;
+                    if (wide) {
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          SizedBox(width: 150, child: categoryColumn),
+                          Expanded(child: menu),
+                          SizedBox(width: 400, child: panel),
+                        ],
+                      );
+                    }
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        SizedBox(width: constraints.maxWidth * 0.26, child: categoryColumn),
+                        Expanded(
+                          child: Column(
+                            children: [
+                              Expanded(flex: 11, child: menu),
+                              Expanded(flex: 10, child: panel),
+                            ],
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ],
           ),
         ),
-        _Totals(order: order),
-        _Actions(
-          order: order,
-          session: session,
-          busy: _busy,
-          onAdd: () => _addItems(order),
-          onPay: () => _pay(order),
-          onPayByItems: () => _payByItems(order),
-          onAccount: () => _pay(order, kind: PaymentKind.account),
-          onMove: () => _move(order),
-          onSplit: () => _split(order),
-          onNote: () => _editNote(order),
-          onClose: () => _close(order),
-        ),
-      ],
+      ),
     );
   }
 }
 
 enum _LineAction { served, cancel, complimentary, discount }
+
+String _tableBadge(String name) {
+  final words = name.trim().split(RegExp(r'\s+'));
+  final last = words.isEmpty ? '' : words.last;
+  if (RegExp(r'\d').hasMatch(last) && last.length <= 4) return last;
+  return MenuImage.initials(name);
+}
+
+// ------------------------------------------------------------ üst çubuk
+
+class _TopBar extends StatelessWidget {
+  const _TopBar({
+    required this.tableName,
+    required this.search,
+    required this.busy,
+    required this.onSearch,
+    required this.onRefresh,
+  });
+
+  final String tableName;
+  final TextEditingController search;
+  final bool busy;
+  final VoidCallback onSearch;
+  final VoidCallback onRefresh;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(AppSpacing.sm, AppSpacing.sm, AppSpacing.sm, AppSpacing.sm),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border(bottom: BorderSide(color: scheme.outlineVariant)),
+      ),
+      child: Row(
+        children: [
+          _SquareButton(
+            icon: Icons.arrow_back,
+            onPressed: () => Navigator.of(context).maybePop(),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Tooltip(
+            message: tableName,
+            child: Container(
+              width: 48,
+              height: 48,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: AppColors.accent,
+                borderRadius: BorderRadius.circular(AppRadius.md),
+              ),
+              child: FittedBox(
+                child: Padding(
+                  padding: const EdgeInsets.all(6),
+                  child: Text(
+                    _tableBadge(tableName),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 20,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: SizedBox(
+              height: 48,
+              child: TextField(
+                controller: search,
+                onChanged: (_) => onSearch(),
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  hintText: 'Ürün ara',
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: search.text.isEmpty
+                      ? null
+                      : IconButton(
+                          icon: const Icon(Icons.close),
+                          onPressed: () {
+                            search.clear();
+                            onSearch();
+                          },
+                        ),
+                  filled: true,
+                  fillColor: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                  contentPadding: EdgeInsets.zero,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    borderSide: BorderSide(color: scheme.outlineVariant),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    borderSide: BorderSide(color: scheme.outlineVariant),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          busy
+              ? const SizedBox(
+                  width: 48,
+                  height: 48,
+                  child: Padding(padding: EdgeInsets.all(14), child: CircularProgressIndicator(strokeWidth: 2)),
+                )
+              : _SquareButton(icon: Icons.refresh, onPressed: onRefresh, color: AppColors.accent),
+        ],
+      ),
+    );
+  }
+}
+
+class _SquareButton extends StatelessWidget {
+  const _SquareButton({required this.icon, required this.onPressed, this.color});
+
+  final IconData icon;
+  final VoidCallback onPressed;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return SizedBox(
+      width: 48,
+      height: 48,
+      child: OutlinedButton(
+        onPressed: onPressed,
+        style: OutlinedButton.styleFrom(
+          padding: EdgeInsets.zero,
+          minimumSize: const Size(48, 48),
+          side: BorderSide(color: scheme.outlineVariant),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
+        ),
+        child: Icon(icon, color: color ?? scheme.onSurface),
+      ),
+    );
+  }
+}
+
+// ------------------------------------------------------- sol kategoriler
+
+class _CategoryColumn extends StatelessWidget {
+  const _CategoryColumn({
+    required this.roots,
+    required this.selectedId,
+    required this.showFavorites,
+    required this.onSelect,
+  });
+
+  final List<MenuCategory> roots;
+  final String? selectedId;
+  final bool showFavorites;
+  final ValueChanged<String> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border(right: BorderSide(color: scheme.outlineVariant)),
+      ),
+      child: ListView(
+        padding: const EdgeInsets.all(AppSpacing.sm),
+        children: [
+          if (showFavorites)
+            _Tile(
+              name: 'Favoriler',
+              image: const ColoredBox(
+                color: Colors.white,
+                child: Center(child: Icon(Icons.star_rounded, size: 56, color: AppColors.accent)),
+              ),
+              selected: selectedId == _favorites,
+              onTap: () => onSelect(_favorites),
+            ),
+          for (final c in roots)
+            _Tile(
+              name: c.name,
+              image: MenuImage(path: c.imagePath, name: c.name),
+              selected: selectedId == c.id,
+              onTap: () => onSelect(c.id),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Fotoğraflı kart (kategori / alt kategori / ürün).
+class _Tile extends StatelessWidget {
+  const _Tile({
+    required this.name,
+    required this.image,
+    required this.onTap,
+    this.selected = false,
+    this.price,
+    this.quantity = 0,
+    this.disabled = false,
+  });
+
+  final String name;
+  final Widget image;
+  final VoidCallback? onTap;
+  final bool selected;
+  final String? price;
+  final int quantity;
+  final bool disabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final highlighted = selected || quantity > 0;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              border: Border.all(
+                color: highlighted ? scheme.primary : scheme.outlineVariant,
+                width: highlighted ? 2 : 1,
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AspectRatio(
+                  aspectRatio: 1.35,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Opacity(opacity: disabled ? 0.4 : 1, child: image),
+                      if (quantity > 0)
+                        Positioned(
+                          top: 6,
+                          right: 6,
+                          child: CircleAvatar(
+                            radius: 13,
+                            backgroundColor: scheme.primary,
+                            child: Text(
+                              '$quantity',
+                              style: TextStyle(
+                                color: scheme.onPrimary,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 6, 4, 6),
+                  child: Column(
+                    children: [
+                      Text(
+                        name.toUpperCase(),
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          height: 1.15,
+                          color: disabled ? theme.disabledColor : null,
+                        ),
+                      ),
+                      if (price != null)
+                        Text(
+                          price!,
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: disabled ? scheme.error : scheme.primary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ----------------------------------------------- alt kategori + ürünler
+
+class _MenuArea extends StatelessWidget {
+  const _MenuArea({
+    required this.categories,
+    required this.items,
+    required this.rootId,
+    required this.path,
+    required this.query,
+    required this.cart,
+    required this.onOpenCategory,
+    required this.onBack,
+    required this.onAdd,
+  });
+
+  final List<MenuCategory> categories;
+  final List<MenuItem> items;
+  final String? rootId;
+  final List<String> path;
+  final String query;
+  final Map<String, CartLine> cart;
+  final ValueChanged<String> onOpenCategory;
+  final VoidCallback onBack;
+  final ValueChanged<MenuItem>? onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final q = foldForSearch(query);
+    final byId = {for (final c in categories) c.id: c};
+
+    List<MenuCategory> subCategories = const [];
+    List<MenuItem> products;
+    MenuCategory? current;
+
+    if (q.isNotEmpty) {
+      products = items.where((i) => foldForSearch(i.name).contains(q)).toList();
+    } else if (rootId == _favorites) {
+      products = items.where((i) => i.isFavorite).toList();
+    } else {
+      final currentId = path.isNotEmpty ? path.last : rootId;
+      current = currentId == null ? null : byId[currentId];
+      subCategories = categories.where((c) => c.parentId == currentId && currentId != null).toList();
+      products = items.where((i) => i.categoryId == currentId).toList();
+    }
+
+    if (categories.isEmpty) {
+      return const EmptyState(
+        icon: Icons.restaurant_menu_outlined,
+        message: 'Menüde ürün yok.\nSol menü > Kategoriler ve ürünler.',
+      );
+    }
+
+    return ColoredBox(
+      color: theme.colorScheme.surface,
+      child: CustomScrollView(
+        slivers: [
+          if (q.isEmpty && path.isNotEmpty && current != null)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(AppSpacing.sm, AppSpacing.sm, AppSpacing.sm, 0),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: ActionChip(
+                    avatar: const Icon(Icons.chevron_left),
+                    label: Text(current.name),
+                    onPressed: onBack,
+                  ),
+                ),
+              ),
+            ),
+          SliverPadding(
+            padding: const EdgeInsets.all(AppSpacing.sm),
+            sliver: SliverGrid(
+              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: 140,
+                crossAxisSpacing: AppSpacing.sm,
+                childAspectRatio: 0.74,
+              ),
+              delegate: SliverChildListDelegate([
+                for (final c in subCategories)
+                  _Tile(
+                    name: c.name,
+                    image: MenuImage(path: c.imagePath, name: c.name),
+                    onTap: () => onOpenCategory(c.id),
+                  ),
+                for (final item in products)
+                  _Tile(
+                    name: item.name,
+                    image: MenuImage(path: item.imagePath, name: item.name),
+                    price: item.available ? formatKurus(item.priceKurus) : 'Stokta yok',
+                    quantity: cart[item.id]?.quantity ?? 0,
+                    disabled: !item.available,
+                    onTap: onAdd == null ? null : () => onAdd!(item),
+                  ),
+              ]),
+            ),
+          ),
+          if (subCategories.isEmpty && products.isEmpty)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.xl),
+                child: Text(
+                  q.isNotEmpty ? 'Ürün bulunamadı.' : 'Bu kategoride ürün yok.',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+// --------------------------------------------------- adisyon + düğmeler
+
+class _OrderPanel extends StatelessWidget {
+  const _OrderPanel({
+    required this.orders,
+    required this.order,
+    required this.loading,
+    required this.error,
+    required this.cart,
+    required this.cartCount,
+    required this.cartTotal,
+    required this.session,
+    required this.busy,
+    required this.onSelectOrder,
+    required this.onCartChange,
+    required this.onCartNote,
+    required this.onLineTap,
+    required this.onSend,
+    required this.onCloseBill,
+    required this.onTrash,
+    required this.onMore,
+    required this.onMove,
+    required this.onAccount,
+    required this.onPrint,
+  });
+
+  final List<TableOrder> orders;
+  final TableOrder? order;
+  final bool loading;
+  final Object? error;
+  final List<CartLine> cart;
+  final int cartCount;
+  final int cartTotal;
+  final StaffSession session;
+  final bool busy;
+  final ValueChanged<String> onSelectOrder;
+  final void Function(CartLine line, int delta) onCartChange;
+  final ValueChanged<CartLine> onCartNote;
+  final ValueChanged<OrderLine> onLineTap;
+  final VoidCallback onSend;
+  final VoidCallback? onCloseBill;
+  final VoidCallback onTrash;
+  final VoidCallback onMore;
+  final VoidCallback? onMove;
+  final VoidCallback? onAccount;
+  final VoidCallback onPrint;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final current = order;
+    final active = current?.lines.where((l) => !l.isCancelled).toList() ?? const <OrderLine>[];
+    final cancelled = current?.lines.where((l) => l.isCancelled).toList() ?? const <OrderLine>[];
+    final empty = cart.isEmpty && active.isEmpty;
+
+    Widget list;
+    if (loading) {
+      list = const Center(child: CircularProgressIndicator());
+    } else if (error != null && current == null) {
+      list = Center(child: Text('Adisyon yüklenemedi. Yenileyin.', style: TextStyle(color: scheme.error)));
+    } else if (empty) {
+      list = Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHighest.withValues(alpha: 0.6),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(Icons.shopping_cart, size: 36, color: scheme.outline),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Text('Henüz sipariş yok', style: theme.textTheme.titleMedium?.copyWith(color: scheme.outline)),
+            Text('Ürünlere dokunarak sipariş ekleyin',
+                style: theme.textTheme.bodySmall?.copyWith(color: scheme.outline)),
+          ],
+        ),
+      );
+    } else {
+      list = ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          for (final line in cart) _CartTile(line: line, onChange: onCartChange, onNote: onCartNote),
+          for (final line in active) _LineTile(line: line, onTap: () => onLineTap(line)),
+          for (final line in cancelled) _LineTile(line: line, onTap: null),
+        ],
+      );
+    }
+
+    final canOrder = session.canTakeOrders;
+    final canPay = session.canTakePayment;
+    final hasCart = cart.isNotEmpty;
+
+    // Ana (yeşil) düğme: sepet varsa gönder, yoksa hesabı kapat.
+    final String mainLabel;
+    final IconData mainIcon;
+    VoidCallback? mainAction;
+    if (hasCart) {
+      mainLabel = 'Siparişi gönder · ${formatKurus(cartTotal)}';
+      mainIcon = Icons.send_rounded;
+      mainAction = canOrder ? onSend : null;
+    } else {
+      final remaining = current?.remainingKurus ?? 0;
+      mainLabel = current != null && remaining > 0 ? 'Hesabı Kapat · ${formatKurus(remaining)}' : 'Hesabı Kapat';
+      mainIcon = Icons.check_circle;
+      mainAction = canPay ? onCloseBill : null;
+    }
+    VoidCallback? guard(VoidCallback? action) => busy ? null : action;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: scheme.outlineVariant)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (orders.length > 1)
+            SizedBox(
+              height: 44,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 4),
+                children: [
+                  for (final o in orders)
+                    Padding(
+                      padding: const EdgeInsets.only(right: AppSpacing.xs),
+                      child: ChoiceChip(
+                        visualDensity: VisualDensity.compact,
+                        label: Text('${o.label ?? ''} · ${formatKurus(o.remainingKurus)}'),
+                        selected: o.id == current?.id,
+                        onSelected: (_) => onSelectOrder(o.id),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          if (current?.note != null)
+            Container(
+              margin: const EdgeInsets.fromLTRB(AppSpacing.sm, AppSpacing.xs, AppSpacing.sm, 0),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 6),
+              decoration: BoxDecoration(
+                color: AppColors.accent.withValues(alpha: 0.18),
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+              ),
+              child: Text('Not: ${current!.note}', maxLines: 2, overflow: TextOverflow.ellipsis),
+            ),
+          Expanded(child: list),
+          if (current != null && current.paidKurus > 0)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+              child: Text(
+                'Toplam ${formatKurus(current.totalKurus)} · Ödenen ${formatKurus(current.paidKurus)}',
+                style: theme.textTheme.bodySmall,
+                textAlign: TextAlign.end,
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.all(AppSpacing.sm),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: 52,
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: hasCart ? scheme.primary : context.statusColors.empty,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
+                          ),
+                          onPressed: guard(mainAction),
+                          icon: Icon(mainIcon),
+                          label: FittedBox(child: Text(mainLabel)),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    SizedBox(
+                      width: 52,
+                      height: 52,
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          padding: EdgeInsets.zero,
+                          backgroundColor: scheme.errorContainer.withValues(alpha: 0.5),
+                          side: BorderSide(color: scheme.error.withValues(alpha: 0.3)),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
+                        ),
+                        onPressed: guard(hasCart || (canPay && active.isNotEmpty) ? onTrash : null),
+                        child: Icon(Icons.delete_outline, color: scheme.error),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Row(
+                  children: [
+                    _ActionButton(
+                      label: 'Diğer',
+                      icon: Icons.more_horiz,
+                      background: scheme.primary,
+                      foreground: scheme.onPrimary,
+                      onPressed: guard(onMore),
+                    ),
+                    _ActionButton(
+                      label: 'Taşı',
+                      icon: Icons.chair_alt_outlined,
+                      background: AppColors.accent.withValues(alpha: 0.55),
+                      foreground: AppColors.ink,
+                      onPressed: guard(canOrder ? onMove : null),
+                    ),
+                    _ActionButton(
+                      label: 'Cari',
+                      icon: Icons.person_add_alt_1_outlined,
+                      background: const Color(0xFF8E97A3),
+                      foreground: Colors.white,
+                      onPressed: guard(canPay ? onAccount : null),
+                    ),
+                    _ActionButton(
+                      label: 'Yazdır',
+                      icon: Icons.print_outlined,
+                      background: Colors.white,
+                      foreground: AppColors.ink,
+                      outlined: true,
+                      onPressed: guard(onPrint),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ActionButton extends StatelessWidget {
+  const _ActionButton({
+    required this.label,
+    required this.icon,
+    required this.background,
+    required this.foreground,
+    required this.onPressed,
+    this.outlined = false,
+  });
+
+  final String label;
+  final IconData icon;
+  final Color background;
+  final Color foreground;
+  final VoidCallback? onPressed;
+  final bool outlined;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Expanded(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 3),
+        child: SizedBox(
+          height: 48,
+          child: FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: background,
+              foregroundColor: foreground,
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              minimumSize: const Size(0, 48),
+              side: outlined ? BorderSide(color: scheme.outlineVariant, width: 1.5) : null,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
+            ),
+            onPressed: onPressed,
+            child: FittedBox(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 20),
+                  const SizedBox(width: 6),
+                  Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CartTile extends StatelessWidget {
+  const _CartTile({required this.line, required this.onChange, required this.onNote});
+
+  final CartLine line;
+  final void Function(CartLine line, int delta) onChange;
+  final ValueChanged<CartLine> onNote;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      color: theme.colorScheme.primaryContainer.withValues(alpha: 0.45),
+      padding: const EdgeInsets.only(left: AppSpacing.md),
+      child: Row(
+        children: [
+          Expanded(
+            child: InkWell(
+              onTap: () => onNote(line),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(line.item.name, style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
+                    Text(
+                      [
+                        'Gönderilmedi',
+                        formatKurus(line.totalKurus),
+                        if (line.note != null && line.note!.isNotEmpty) 'Not: ${line.note}',
+                      ].join(' · '),
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.remove_circle_outline),
+            onPressed: () => onChange(line, -1),
+          ),
+          Text('${line.quantity}', style: theme.textTheme.titleMedium),
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.add_circle_outline),
+            onPressed: () => onChange(line, 1),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class _LineTile extends StatelessWidget {
   const _LineTile({required this.line, required this.onTap});
@@ -455,183 +1311,46 @@ class _LineTile extends StatelessWidget {
       if (line.isComplimentary) 'İkram',
       if (line.discountKurus > 0) 'İndirim ${formatKurus(line.discountKurus)}',
       if (line.isFullyPaid) 'Ödendi' else if (line.paidQuantity > 0) '${line.paidQuantity} adet ödendi',
-      if (cancelled && line.cancelReason != null) line.cancelReason!,
+      if (cancelled) 'İptal${line.cancelReason == null ? '' : ': ${line.cancelReason}'}',
     ];
-    final statusColor = switch (line.status) {
-      ItemStatus.ready => status.empty,
-      ItemStatus.preparing => status.billRequested,
-      ItemStatus.cancelled => theme.disabledColor,
-      _ => theme.colorScheme.outline,
-    };
-    final textStyle = cancelled
+    final strike = cancelled
         ? TextStyle(color: theme.disabledColor, decoration: TextDecoration.lineThrough)
         : null;
 
-    return ListTile(
+    return InkWell(
       onTap: onTap,
-      leading: SizedBox(
-        width: 40,
-        child: Text(
-          '${line.quantity}×',
-          style: theme.textTheme.titleMedium?.merge(textStyle),
-        ),
-      ),
-      title: Text(line.name, style: textStyle),
-      subtitle: details.isEmpty
-          ? null
-          : Text(
-              details.join(' · '),
-              style: TextStyle(color: line.isFullyPaid ? status.empty : statusColor),
-            ),
-      trailing: Text(
-        formatKurus(line.lineTotalKurus),
-        style: theme.textTheme.titleSmall?.copyWith(
-          fontFeatures: const [FontFeature.tabularFigures()],
-        ).merge(textStyle),
-      ),
-    );
-  }
-}
-
-class _Totals extends StatelessWidget {
-  const _Totals({required this.order});
-
-  final TableOrder order;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    const tabular = [FontFeature.tabularFigures()];
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
-      decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: theme.colorScheme.outlineVariant)),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Toplam ${formatKurus(order.totalKurus)}',
-                    style: theme.textTheme.bodyMedium?.copyWith(fontFeatures: tabular)),
-                if (order.paidKurus > 0)
-                  Text('Ödenen ${formatKurus(order.paidKurus)}',
-                      style: theme.textTheme.bodyMedium?.copyWith(fontFeatures: tabular)),
-              ],
-            ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text('Kalan', style: theme.textTheme.labelMedium),
-              Text(
-                formatKurus(order.remainingKurus),
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  fontFeatures: tabular,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Actions extends StatelessWidget {
-  const _Actions({
-    required this.order,
-    required this.session,
-    required this.busy,
-    required this.onAdd,
-    required this.onPay,
-    required this.onPayByItems,
-    required this.onAccount,
-    required this.onMove,
-    required this.onSplit,
-    required this.onNote,
-    required this.onClose,
-  });
-
-  final TableOrder order;
-  final StaffSession session;
-  final bool busy;
-  final VoidCallback onAdd;
-  final VoidCallback onPay;
-  final VoidCallback onPayByItems;
-  final VoidCallback onAccount;
-  final VoidCallback onMove;
-  final VoidCallback onSplit;
-  final VoidCallback onNote;
-  final VoidCallback onClose;
-
-  @override
-  Widget build(BuildContext context) {
-    final canOrder = session.canTakeOrders;
-    final canPay = session.canTakePayment;
-    final hasRemaining = order.remainingKurus > 0;
-    VoidCallback? guard(VoidCallback action, [bool enabled = true]) =>
-        busy || !enabled ? null : action;
-
-    Widget secondary(IconData icon, String label, VoidCallback? onPressed) => OutlinedButton.icon(
-          onPressed: onPressed,
-          icon: Icon(icon, size: 18),
-          label: Text(label),
-          style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
-        );
-
-    return SafeArea(
-      top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, AppSpacing.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 6),
+        child: Row(
           children: [
-            Row(
-              children: [
-                if (canOrder)
-                  Expanded(
-                    child: FilledButton.tonalIcon(
-                      onPressed: guard(onAdd),
-                      icon: const Icon(Icons.add),
-                      label: const Text('Ürün ekle'),
-                    ),
-                  ),
-                if (canOrder && canPay) const SizedBox(width: AppSpacing.sm),
-                if (canPay)
-                  Expanded(
-                    child: hasRemaining || !order.hasItems
-                        ? FilledButton.icon(
-                            onPressed: hasRemaining ? guard(onPay) : guard(onClose),
-                            icon: Icon(hasRemaining ? Icons.payments_outlined : Icons.check),
-                            label: Text(hasRemaining ? 'Ödeme al' : 'Kapat'),
-                          )
-                        : FilledButton.icon(
-                            onPressed: guard(onClose),
-                            icon: const Icon(Icons.check),
-                            label: const Text('Kapat'),
-                          ),
-                  ),
-              ],
+            SizedBox(
+              width: 34,
+              child: Text('${line.quantity}×', style: theme.textTheme.titleSmall?.merge(strike)),
             ),
-            const SizedBox(height: AppSpacing.sm),
-            Wrap(
-              spacing: AppSpacing.sm,
-              runSpacing: AppSpacing.sm,
-              children: [
-                if (canPay)
-                  secondary(Icons.checklist, 'Kalem seç öde', guard(onPayByItems, hasRemaining)),
-                if (canPay)
-                  secondary(Icons.account_balance_wallet_outlined, 'Cariye aktar',
-                      guard(onAccount, hasRemaining)),
-                if (canOrder)
-                  secondary(Icons.swap_horiz, 'Masa taşı', guard(onMove, order.hasItems)),
-                if (canOrder)
-                  secondary(Icons.call_split, 'Adisyonu ayır', guard(onSplit, order.hasItems)),
-                if (canOrder) secondary(Icons.sticky_note_2_outlined, 'Not', guard(onNote)),
-              ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(line.name, style: theme.textTheme.bodyMedium?.merge(strike)),
+                  if (details.isNotEmpty)
+                    Text(
+                      details.join(' · '),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: line.isFullyPaid
+                            ? status.empty
+                            : line.status == ItemStatus.ready
+                                ? status.empty
+                                : theme.colorScheme.outline,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            Text(
+              formatKurus(line.lineTotalKurus),
+              style: theme.textTheme.bodyMedium
+                  ?.copyWith(fontWeight: FontWeight.w600, fontFeatures: const [FontFeature.tabularFigures()])
+                  .merge(strike),
             ),
           ],
         ),
@@ -639,6 +1358,8 @@ class _Actions extends StatelessWidget {
     );
   }
 }
+
+// ----------------------------------------------------------- yardımcılar
 
 class _MoveTableSheet extends ConsumerWidget {
   const _MoveTableSheet({required this.currentTableId});
@@ -671,9 +1392,7 @@ class _MoveTableSheet extends ConsumerWidget {
                 spacing: AppSpacing.sm,
                 runSpacing: AppSpacing.sm,
                 children: [
-                  for (final table in tables.where(
-                    (t) => t.areaId == area.id && t.id != currentTableId,
-                  ))
+                  for (final table in tables.where((t) => t.areaId == area.id && t.id != currentTableId))
                     ActionChip(
                       avatar: Icon(
                         Icons.circle,
@@ -804,8 +1523,7 @@ class _DiscountDialogState extends State<_DiscountDialog> {
           Wrap(
             spacing: AppSpacing.sm,
             children: [
-              for (final p in const [10, 20, 50])
-                ActionChip(label: Text('%$p'), onPressed: () => _percent(p)),
+              for (final p in const [10, 20, 50]) ActionChip(label: Text('%$p'), onPressed: () => _percent(p)),
             ],
           ),
           const SizedBox(height: AppSpacing.md),
