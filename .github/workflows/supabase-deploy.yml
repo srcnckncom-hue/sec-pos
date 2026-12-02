@@ -50,5 +50,5 @@ jobs:
 
       - name: Sunucu fonksiyonları
         run: |
-          supabase functions deploy register-business --no-verify-jwt --project-ref "$SUPABASE_PROJECT_REF"
-          supabase functions deploy staff-admin --no-verify-jwt --project-ref "$SUPABASE_PROJECT_REF"
+          supabase functions deploy register-business --no-verify-jwt --project-ref "$SUPABASE_PROJECT_REF" --yes
+          supabase functions deploy staff-admin --no-verify-jwt --project-ref "$SUPABASE_PROJECT_REF" --yes
