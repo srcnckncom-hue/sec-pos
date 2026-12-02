@@ -18,10 +18,13 @@ Proje belgesi: [`docs/MASA_ERDEK_BASLANGIC.md`](docs/MASA_ERDEK_BASLANGIC.md)
 | `lib/features/auth/` | Giriş (işletme kodu + kullanıcı adı + şifre), işletme kaydı |
 | `lib/features/home/` | Ana ekran (açık masalar + bölüm sekmeleri), sol menü |
 | `lib/features/management/` | Bölüm/masa, ürün/kategori, personel, ödeme yöntemi, cari |
+| `lib/features/order/` | Masa içi: sipariş, ödeme, kalem seçerek ödeme, taşıma, ayırma, not |
+| `lib/features/admin/` | Admin paneli (yalnız platform yöneticisi): işletme ekle, şifre, askıya al |
 | `supabase/migrations/` | Veritabanı şeması, RLS, RPC'ler |
-| `supabase/functions/` | `register-business`, `staff-admin` |
+| `supabase/functions/` | `platform-admin`, `staff-admin`, `register-business` (kapalı) |
 | `supabase/tests/` | Şema senaryo testleri (CI'da PostgreSQL üzerinde çalışır) |
 | `.github/workflows/supabase-deploy.yml` | Şema + fonksiyonları Supabase'e gönderir |
+| `.github/workflows/ios-upload-only.yml` | Derlenmiş IPA'yı yeniden derlemeden TestFlight'a gönderir |
 | `lib/features/` | Ekranlar (özellik başına bir klasör) |
 | `env/example.json` | Ayar şablonu. Gerçek `env/*.json` dosyaları repoya girmez |
 | `.github/workflows/ci.yml` | Her push'ta analiz + test |
@@ -46,6 +49,18 @@ flutter run --dart-define-from-file=env/example.json
 
 GitHub secrets: `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_REF`, `SUPABASE_DB_PASSWORD`.
 `ENV_JSON` içine `SUPABASE_URL` ve `SUPABASE_ANON_KEY` (publishable key) yazılır.
+
+### Platform yöneticisi (admin paneli)
+
+İşletmeler uygulamadan kayıt olmaz. Admin paneli yalnız `platform_admins`
+tablosundaki kullanıcılara görünür. Yönetici eklemek için Supabase > SQL Editor:
+
+```sql
+insert into public.platform_admins (user_id)
+select s.user_id from public.staff s
+join public.businesses b on b.id = s.business_id
+where b.code = 'ISLETME-KODU' and s.username = 'KULLANICI-ADI';
+```
 
 ## iOS TestFlight (GitHub Actions)
 

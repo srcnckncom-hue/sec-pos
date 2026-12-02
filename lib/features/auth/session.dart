@@ -53,21 +53,10 @@ Future<void> signIn({
 
 Future<void> signOut() => supabase.auth.signOut();
 
-Future<void> registerBusiness({
-  required String businessName,
-  required String businessCode,
-  required String fullName,
-  required String username,
-  required String password,
-  String? registrationCode,
-}) async {
-  await invokeFunction('register-business', {
-    'business_name': businessName,
-    'business_code': businessCode,
-    'full_name': fullName,
-    'username': username,
-    'password': password,
-    if (registrationCode != null && registrationCode.isNotEmpty)
-      'registration_code': registrationCode,
-  });
-}
+/// SEC POS yöneticisi mi (admin paneli görünür)?
+final isPlatformAdminProvider = FutureProvider<bool>((ref) async {
+  final userId = await ref.watch(authUserIdProvider.future);
+  if (userId == null) return false;
+  final result = await supabase.rpc('is_platform_admin');
+  return result as bool? ?? false;
+});

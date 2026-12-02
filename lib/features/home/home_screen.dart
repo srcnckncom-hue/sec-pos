@@ -2,18 +2,48 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/money/money.dart';
+import '../../core/supabase/realtime.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/status_colors.dart';
 import '../../core/widgets/async_view.dart';
-import '../../core/widgets/dialogs.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
 import '../auth/session.dart';
+import '../order/order_screen.dart';
 import 'app_drawer.dart';
 
 /// Ana ekran: ilk sekme açık masalar, sonra her bölüm için bir sekme.
-class HomeScreen extends ConsumerWidget {
+/// Adisyon değişiklikleri canlı (Realtime) yansır.
+class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
+
+  @override
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen> {
+  OrderChangesSubscription? _subscription;
+
+  @override
+  void initState() {
+    super.initState();
+    final session = ref.read(staffSessionProvider).value;
+    if (session != null) {
+      _subscription = OrderChangesSubscription(
+        channelName: 'home-${session.businessId}',
+        businessId: session.businessId,
+        onChange: () {
+          if (mounted) ref.invalidate(openOrdersProvider);
+        },
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _subscription?.close();
+    super.dispose();
+  }
 
   Future<void> _refresh(WidgetRef ref) async {
     ref.invalidate(areasProvider);
@@ -23,7 +53,7 @@ class HomeScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final session = ref.watch(staffSessionProvider).value;
     final areas = ref.watch(areasProvider);
 
@@ -158,9 +188,8 @@ class _TableCard extends StatelessWidget {
         side: BorderSide(color: isOpen ? color : theme.colorScheme.outlineVariant, width: isOpen ? 2 : 1),
       ),
       child: InkWell(
-        onTap: () => showMessage(
-          context,
-          'Sipariş ekranı bir sonraki güncellemede gelecek.',
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => OrderScreen(table: table)),
         ),
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.md),

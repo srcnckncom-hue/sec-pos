@@ -67,19 +67,31 @@ Future<String?> nameDialog(
   required String title,
   String initial = '',
   String label = 'Ad',
+  bool allowEmpty = false,
 }) {
   return showDialog<String>(
     context: context,
-    builder: (context) => _NameDialog(title: title, initial: initial, label: label),
+    builder: (context) => _NameDialog(
+      title: title,
+      initial: initial,
+      label: label,
+      allowEmpty: allowEmpty,
+    ),
   );
 }
 
 class _NameDialog extends StatefulWidget {
-  const _NameDialog({required this.title, required this.initial, required this.label});
+  const _NameDialog({
+    required this.title,
+    required this.initial,
+    required this.label,
+    required this.allowEmpty,
+  });
 
   final String title;
   final String initial;
   final String label;
+  final bool allowEmpty;
 
   @override
   State<_NameDialog> createState() => _NameDialogState();
@@ -97,7 +109,7 @@ class _NameDialogState extends State<_NameDialog> {
 
   void _submit() {
     final text = _controller.text.trim();
-    if (text.isEmpty) return;
+    if (text.isEmpty && !widget.allowEmpty) return;
     Navigator.of(context).pop(text);
   }
 

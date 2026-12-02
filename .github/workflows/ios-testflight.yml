@@ -27,6 +27,7 @@ env:
 jobs:
   ios:
     name: Derle + TestFlight'a yükle
+    # arm64 Mac makinelerinde kapasite sorunu yaşandığı için Intel (02.12.2026).
     runs-on: macos-26-intel
     timeout-minutes: 60
     env:
@@ -35,7 +36,7 @@ jobs:
       APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
       CERTIFICATE_PRIVATE_KEY: ${{ secrets.CERTIFICATE_PRIVATE_KEY }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Ön kontrol
         run: |
@@ -102,11 +103,18 @@ jobs:
             --dart-define-from-file=env/ci.json \
             --export-options-plist="$HOME/export_options.plist"
 
-      - name: TestFlight'a yükle
+      - name: TestFlight'a yükle (Apple geçici hata verirse 3 kez dener)
         run: |
           IPA=$(find build/ios/ipa -name "*.ipa" | head -n 1)
           echo "Yükleniyor: $IPA"
-          app-store-connect publish --path "$IPA"
+          for attempt in 1 2 3; do
+            if app-store-connect publish --path "$IPA"; then exit 0; fi
+            echo "Yükleme başarısız ($attempt/3). 90 sn sonra tekrar denenecek."
+            sleep 90
+          done
+          echo "Yükleme olmadı. IPA bu çalıştırmanın 'Artifacts' bölümünde duruyor;"
+          echo "'iOS yalnız yükle' işiyle bu çalıştırmanın numarasını vererek tekrar gönderin."
+          exit 1
 
       - name: IPA'yı sakla
         if: always()

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/models.dart';
+import '../admin/admin_screen.dart';
 import '../auth/session.dart';
 import '../management/areas_tables_screen.dart';
 import '../management/customer_accounts_screen.dart';
@@ -16,6 +17,7 @@ class AppDrawer extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(staffSessionProvider).value;
+    final isPlatformAdmin = ref.watch(isPlatformAdminProvider).value ?? false;
     final theme = Theme.of(context);
 
     void open(Widget screen) {
@@ -72,6 +74,15 @@ class AppDrawer extends ConsumerWidget {
                 leading: const Icon(Icons.payments_outlined),
                 title: const Text('Ödeme yöntemleri'),
                 onTap: () => open(const PaymentMethodsScreen()),
+              ),
+            ],
+            if (isPlatformAdmin) ...[
+              const Divider(),
+              ListTile(
+                leading: const Icon(Icons.admin_panel_settings_outlined),
+                title: const Text('Admin paneli'),
+                subtitle: const Text('İşletmeler'),
+                onTap: () => open(const AdminScreen()),
               ),
             ],
             const Divider(),

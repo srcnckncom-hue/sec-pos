@@ -27,24 +27,24 @@ class MenuScreen extends ConsumerWidget {
     MenuCategory? category,
     int nextOrder = 0,
   }) async {
-    final result = await showDialog<_CategoryEdit>(
-      context: context,
-      builder: (_) => _CategoryDialog(category: category),
+    // Fişin/siparişin nereye düşeceği kategoride sorulmaz; yazıcı
+    // ayarlarından belirlenecek (TODO: yazıcı ayarları).
+    final name = await nameDialog(
+      context,
+      title: category == null ? 'Kategori ekle' : 'Kategoriyi düzenle',
+      label: 'Kategori adı',
+      initial: category?.name ?? '',
     );
-    if (result == null || !context.mounted) return;
+    if (name == null || !context.mounted) return;
     final ok = await runAction(context, () async {
       if (category == null) {
         await supabase.from('menu_categories').insert({
           'business_id': _businessId(ref),
-          'name': result.name,
-          'station': result.station.name,
+          'name': name,
           'sort_order': nextOrder,
         });
       } else {
-        await supabase
-            .from('menu_categories')
-            .update({'name': result.name, 'station': result.station.name})
-            .eq('id', category.id);
+        await supabase.from('menu_categories').update({'name': name}).eq('id', category.id);
       }
     });
     if (ok) _reload(ref);
@@ -181,10 +181,6 @@ class MenuScreen extends ConsumerWidget {
                                         ?.copyWith(fontWeight: FontWeight.w700),
                                   ),
                                 ),
-                                Chip(
-                                  label: Text(category.station.label),
-                                  visualDensity: VisualDensity.compact,
-                                ),
                                 IconButton(
                                   tooltip: 'Düzenle',
                                   icon: const Icon(Icons.edit_outlined),
@@ -244,73 +240,6 @@ class MenuScreen extends ConsumerWidget {
           );
         },
       ),
-    );
-  }
-}
-
-class _CategoryEdit {
-  const _CategoryEdit(this.name, this.station);
-
-  final String name;
-  final Station station;
-}
-
-class _CategoryDialog extends StatefulWidget {
-  const _CategoryDialog({this.category});
-
-  final MenuCategory? category;
-
-  @override
-  State<_CategoryDialog> createState() => _CategoryDialogState();
-}
-
-class _CategoryDialogState extends State<_CategoryDialog> {
-  late final _name = TextEditingController(text: widget.category?.name ?? '');
-  late Station _station = widget.category?.station ?? Station.kitchen;
-
-  @override
-  void dispose() {
-    _name.dispose();
-    super.dispose();
-  }
-
-  void _submit() {
-    final name = _name.text.trim();
-    if (name.isEmpty) return;
-    Navigator.of(context).pop(_CategoryEdit(name, _station));
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(widget.category == null ? 'Kategori ekle' : 'Kategoriyi düzenle'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          TextField(
-            controller: _name,
-            autofocus: true,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(labelText: 'Kategori adı'),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          const Text('Siparişler nereye düşsün?'),
-          const SizedBox(height: AppSpacing.sm),
-          SegmentedButton<Station>(
-            segments: [
-              for (final station in Station.values)
-                ButtonSegment(value: station, label: Text(station.label)),
-            ],
-            selected: {_station},
-            onSelectionChanged: (s) => setState(() => _station = s.first),
-          ),
-        ],
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Vazgeç')),
-        FilledButton(onPressed: _submit, child: const Text('Kaydet')),
-      ],
     );
   }
 }

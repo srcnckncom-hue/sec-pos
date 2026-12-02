@@ -104,6 +104,13 @@ Kafe ve restoranlar için **QR menü + garson çağırma + adisyon (masa, sipari
 - **Teslimat planı:** T1 = şema + giriş + menü + yönetim ekranları; T2 = sipariş ekranı ve işlemleri (taşıma, ödeme, kalem seçerek ödeme, cariye aktarma, not, bölme).
 - **Android TODO:** yayın derlemesinden önce `android/app/src/main/AndroidManifest.xml` içine INTERNET izni eklenmeli.
 
+## 10c. Kararlar (02.12.2026, akşam)
+- **İşletme kaydı uygulamada yok.** İşletmeleri SEC POS (biz) admin panelinden ekler, patron şifresini verir, gerekirse askıya alır. Admin paneli uygulamanın içinde, yalnız `platform_admins` tablosundaki kullanıcıya görünür. İleride ayrı web paneli yapılabilir.
+- **Askıya alınan işletme:** personeli giriş yapamaz, hiçbir veriye erişemez; veri silinmez.
+- **Kategori "fiş nereye" sorusu kaldırıldı.** Mutfak/bar yönlendirmesi ileride **yazıcı ayarlarından** belirlenecek (TODO). Veritabanındaki `menu_categories.station` sütunu şimdilik varsayılan "mutfak".
+- **Sipariş ekranı (T2) teslim edildi:** ürün ekle, ödeme (eşit bölme, bahşiş, para üstü), kalem seçerek ödeme, cariye aktar, masa taşı/birleştir, adisyonu ayır (A/B), not, iptal/ikram/indirim, servis edildi; canlı güncelleme (Realtime).
+- **iOS yükleme:** Apple geçici hata verirse 3 kez dener; olmazsa "iOS yalnız yükle" işiyle derlemeden yeniden gönderilir.
+
 ## 11. Hâlâ beklenen bilgiler
 1. **Pilot işletme**: ilk 1–2 kafe/restoran; masa sayısı, mutfak/bar ayrı mı, fiş yazıcısı var mı?
 2. "SEC POS" adının App Store / Google Play'de ve marka olarak boşta olduğu kontrol edilecek.

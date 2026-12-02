@@ -44,7 +44,7 @@ class _NoStaffAccess extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             const Text(
-              'Bu kullanıcının personel kaydı bulunamadı ya da silinmiş.',
+              'Giriş yapılamıyor: personel kaydı silinmiş ya da işletme hesabı askıya alınmış.',
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: AppSpacing.lg),

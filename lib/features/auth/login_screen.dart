@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../core/supabase/supabase.dart';
 import '../../core/text/normalize.dart';
 import '../../core/theme/app_spacing.dart';
-import 'register_screen.dart';
 import 'session.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -141,16 +140,11 @@ class _LoginScreenState extends State<LoginScreen> {
                               )
                             : const Text('Giriş yap'),
                       ),
-                      const SizedBox(height: AppSpacing.md),
-                      TextButton(
-                        onPressed: _busy
-                            ? null
-                            : () => Navigator.of(context).push(
-                                  MaterialPageRoute<void>(
-                                    builder: (_) => const RegisterScreen(),
-                                  ),
-                                ),
-                        child: const Text('Yeni işletme kaydı'),
+                      const SizedBox(height: AppSpacing.lg),
+                      Text(
+                        'Hesabınız yoksa işletmenizin yöneticisine başvurun.',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodySmall,
                       ),
                     ],
                   ),

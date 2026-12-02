@@ -199,5 +199,41 @@ exception when insufficient_privilege then null;
 end $$;
 reset role;
 
+-- Askıya alma: A işletmesi askıdayken hiçbir veri görünmez, RPC çalışmaz.
+reset role;
+update public.businesses set status = 'suspended' where code = 'liman-cafe';
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+select count(*) = 0 as askida_gizli from public.orders \gset
+\if :askida_gizli
+\else
+  \echo 'HATA: askıdaki işletme veri görüyor'
+  select 1/0 as test_basarisiz;
+\endif
+do $$
+begin
+  perform public.open_order((select id from public.tables limit 1));
+  raise exception 'HATA: askıdaki işletme RPC çalıştırdı';
+exception when others then
+  if sqlerrm like 'HATA:%' then raise; end if;
+end $$;
+select public.is_platform_admin() = false as admin_degil \gset
+\if :admin_degil
+\else
+  \echo 'HATA: platform admin kontrolü'
+  select 1/0 as test_basarisiz;
+\endif
+reset role;
+update public.businesses set status = 'active' where code = 'liman-cafe';
+insert into public.platform_admins (user_id) values ('00000000-0000-0000-0000-00000000000a');
+set role authenticated;
+select public.is_platform_admin() as admin_oldu \gset
+\if :admin_oldu
+\else
+  \echo 'HATA: platform admin eklenemedi'
+  select 1/0 as test_basarisiz;
+\endif
+reset role;
+
 select action, entity from public.audit_log order by id;
 \echo 'TÜM TESTLER GEÇTİ'
