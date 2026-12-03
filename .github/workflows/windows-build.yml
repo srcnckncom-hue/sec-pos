@@ -43,6 +43,16 @@ jobs:
           flutter pub get
           flutter build windows --release --dart-define-from-file=env/ci.json
 
+      - name: Visual C++ dosyalarini programin yanina koy
+        shell: pwsh
+        run: |
+          $out = "build/windows/x64/runner/Release"
+          foreach ($dll in "msvcp140.dll","msvcp140_1.dll","msvcp140_2.dll","vcruntime140.dll","vcruntime140_1.dll") {
+            $src = Join-Path $env:WINDIR "System32\$dll"
+            if (Test-Path $src) { Copy-Item $src $out } else { Write-Host "Yok: $dll" }
+          }
+          Get-ChildItem $out -Filter *.dll | Select-Object Name
+
       - name: Zip
         shell: pwsh
         run: |

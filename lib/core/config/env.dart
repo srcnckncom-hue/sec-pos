@@ -16,12 +16,12 @@ abstract final class Env {
     'SUPABASE_ANON_KEY',
   );
 
-  /// Masa QR kodlarının açtığı adresin başı; sonuna masa kodu eklenir.
-  /// TODO(alan adı): Kesin alan adı belirlenince ENV_JSON'a QR_BASE_URL yazılır.
-  /// Basılan QR'lar bu adrese bağlı olduğundan alan adı sonradan değişmemeli.
+  /// QR adresinin başı: sonuna işletme kodu ve masa kodu eklenir.
+  /// QR menü adresi (03.12.2026 kararı). Basılan QR'lar bu adrese bağlı;
+  /// değişirse eski adres yeni adrese yönlendirilmeli.
   static const String qrBaseUrl = String.fromEnvironment(
     'QR_BASE_URL',
-    defaultValue: 'https://secpos.app/m',
+    defaultValue: 'https://qr.scsoftware.com.tr',
   );
 
   static bool get isProduction => appEnv == 'prod';

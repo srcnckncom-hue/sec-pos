@@ -27,10 +27,32 @@ class _QrCodesScreenState extends ConsumerState<QrCodesScreen> {
   String? _areaId;
   bool _busy = false;
 
+  String get _code => ref.read(staffSessionProvider).value?.businessCode ?? '';
+  String _url(DiningTable t) => tableQrUrl(_code, t);
+
+  Future<void> _downloadBusinessPng(String businessName) async {
+    setState(() => _busy = true);
+    try {
+      final bytes = await tableQrPng(url: businessQrUrl(_code), title: businessName, subtitle: 'Menü');
+      final saved = await saveBytesWithDialog(
+        bytes: bytes,
+        suggestedName: 'qr-${fileSafe(businessName)}-menu.png',
+        mimeType: 'image/png',
+        extension: 'png',
+        typeLabel: 'PNG resmi',
+      );
+      if (saved && mounted) showMessage(context, 'Menü QR kodu kaydedildi');
+    } catch (e) {
+      if (mounted) showMessage(context, 'Kaydedilemedi: ${errorMessage(e)}');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _downloadPng(DiningTable table, String areaName) async {
     setState(() => _busy = true);
     try {
-      final bytes = await tableQrPng(url: tableQrUrl(table), title: table.name, subtitle: areaName);
+      final bytes = await tableQrPng(url: _url(table), title: table.name, subtitle: areaName);
       final saved = await saveBytesWithDialog(
         bytes: bytes,
         suggestedName: 'qr-${fileSafe(table.name)}.png',
@@ -55,7 +77,7 @@ class _QrCodesScreenState extends ConsumerState<QrCodesScreen> {
         businessName: business,
         items: [
           for (final t in tables)
-            QrPdfItem(title: t.name, subtitle: areaNames[t.areaId] ?? '', url: tableQrUrl(t)),
+            QrPdfItem(title: t.name, subtitle: areaNames[t.areaId] ?? '', url: _url(t)),
         ],
       );
       final saved = await saveBytesWithDialog(
@@ -107,12 +129,12 @@ class _QrCodesScreenState extends ConsumerState<QrCodesScreen> {
                 borderRadius: BorderRadius.circular(24),
                 border: Border.all(color: AppColors.border),
               ),
-              child: QrImageView(data: tableQrUrl(table), size: 260, backgroundColor: Colors.white),
+              child: QrImageView(data: _url(table), size: 260, backgroundColor: Colors.white),
             ),
             const SizedBox(height: AppSpacing.md),
             Text(areaName, style: const TextStyle(color: AppColors.muted)),
             const SizedBox(height: AppSpacing.xs),
-            SelectableText(tableQrUrl(table), style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+            SelectableText(_url(table), style: const TextStyle(fontSize: 12, color: AppColors.muted)),
           ],
         ),
         actions: [
@@ -181,6 +203,46 @@ class _QrCodesScreenState extends ConsumerState<QrCodesScreen> {
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(24),
+                          border: Border.all(color: AppColors.primary, width: 1.5),
+                        ),
+                        child: Row(
+                          children: [
+                            SizedBox(
+                              width: 96,
+                              height: 96,
+                              child: QrImageView(data: businessQrUrl(_code), backgroundColor: Colors.white),
+                            ),
+                            const SizedBox(width: AppSpacing.lg),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text('İşletme menü QR',
+                                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                                  const SizedBox(height: AppSpacing.xs),
+                                  const Text('Masasız menü: vitrin, kapı, paket servis. Garson çağırma yoktur.',
+                                      style: TextStyle(color: AppColors.muted, fontSize: 13)),
+                                  const SizedBox(height: AppSpacing.xs),
+                                  SelectableText(businessQrUrl(_code),
+                                      style: const TextStyle(color: AppColors.primaryDeep, fontSize: 12)),
+                                ],
+                              ),
+                            ),
+                            if (canSaveFiles)
+                              IconButton.filled(
+                                tooltip: 'PNG indir',
+                                onPressed: _busy ? null : () => _downloadBusinessPng(name),
+                                icon: const Icon(Icons.download_rounded),
+                              ),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.all(AppSpacing.lg),
+                        margin: const EdgeInsets.only(bottom: AppSpacing.lg),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(24),
                           border: Border.all(color: AppColors.border),
                         ),
                         child: Column(
@@ -233,7 +295,7 @@ class _QrCodesScreenState extends ConsumerState<QrCodesScreen> {
                                 Expanded(
                                   child: GestureDetector(
                                     onTap: () => _preview(t, areaName),
-                                    child: QrImageView(data: tableQrUrl(t), backgroundColor: Colors.white),
+                                    child: QrImageView(data: _url(t), backgroundColor: Colors.white),
                                   ),
                                 ),
                                 Text(t.name.toUpperCase(),

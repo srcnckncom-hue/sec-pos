@@ -12,8 +12,13 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../../data/models.dart';
 import '../config/env.dart';
 
-/// Masanın QR kodunun açtığı adres.
-String tableQrUrl(DiningTable table) => '${Env.qrBaseUrl}/${table.qrToken}';
+/// İşletmenin genel menü adresi (masasız: vitrin, paket servis).
+/// Örnek: https://qr.scsoftware.com.tr/liman-cafe
+String businessQrUrl(String businessCode) => '${Env.qrBaseUrl}/$businessCode';
+
+/// Masanın QR adresi: işletme kodu + masaya özel kod.
+/// Örnek: https://qr.scsoftware.com.tr/liman-cafe/a1b2c3d4e5f6a7b8
+String tableQrUrl(String businessCode, DiningTable table) => '${businessQrUrl(businessCode)}/${table.qrToken}';
 
 /// Dosya kaydetme (indirme) masaüstü programında.
 bool get canSaveFiles =>

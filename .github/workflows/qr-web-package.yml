@@ -1,0 +1,36 @@
+# QR menü sayfasını yüklemeye hazır zip yapar (config.js dahil).
+# GitHub > Actions > "QR menü paketle" > Run workflow > Artifacts: QR-Menu-Web
+name: QR menü paketle
+
+on:
+  workflow_dispatch:
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: config.js
+        env:
+          ENV_JSON: ${{ secrets.ENV_JSON }}
+        run: |
+          url=$(printf '%s' "$ENV_JSON" | jq -r '.SUPABASE_URL')
+          key=$(printf '%s' "$ENV_JSON" | jq -r '.SUPABASE_ANON_KEY')
+          if [ -z "$url" ] || [ "$url" = "null" ] || [ -z "$key" ] || [ "$key" = "null" ]; then
+            echo "ENV_JSON içinde SUPABASE_URL / SUPABASE_ANON_KEY yok"; exit 1
+          fi
+          printf 'window.SECPOS_CONFIG = { supabaseUrl: "%s", supabaseKey: "%s" };\n' "$url" "$key" > qr-web/config.js
+
+      - name: Zip
+        run: |
+          cd qr-web
+          rm -f README.md
+          zip -r ../QR-Menu-Web.zip . -x '*.md'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: QR-Menu-Web
+          path: QR-Menu-Web.zip
+          retention-days: 30

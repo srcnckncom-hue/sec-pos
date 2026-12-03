@@ -153,7 +153,15 @@ Kafe ve restoranlar için **QR menü + garson çağırma + adisyon (masa, sipari
 
 - **Masaüstü programı ayrı bir kod değil:** aynı Flutter uygulaması Windows için de derlenir. Telefon, tablet ve bilgisayar aynı Supabase veritabanına bağlanır, Realtime ile anlık senkron çalışır (tam entegrasyon).
 - **Derleme:** GitHub Actions → "Windows derle" (windows-latest). Çıktı `SEC-POS-Windows-<sürüm>.zip`, 30 gün saklanır. İlk çalışmada `windows/` klasörü otomatik oluşturulup repoya yazılır; ayar `tool/patch_windows.py` (başlık "SEC POS", 1280x800).
-- **Masa QR:** her masada benzersiz `qr_token` (16 karakter). Adres `QR_BASE_URL/<token>`; varsayılan `https://secpos.app/m` — **TODO: alan adı ve QR menü web sayfası kararı.** QR'lar basılmadan önce alan adı kesinleşmeli; sonradan değişirse bütün QR'lar yeniden basılır.
+- **Masa QR:** her masada benzersiz `qr_token` (16 karakter). Adres için bkz. 10i.
 - **Yenileme:** `regenerate_table_qr` (yalnız owner). Eski QR geçersiz olur.
 - **İndirme:** Ayarlar → Masa QR Kodları (ya da Oturma Düzeni → QR simgesi). Masaüstünde tek masa PNG (1024 px), tüm masalar ya da bir bölüm PDF (A4). Telefonda görüntülenir, indirilmez.
 - **Sonraki:** QR menü web sayfası (müşteri menüyü görür, garson çağırır), Windows kurulum paketi (şimdilik zip), kod imzalama (SmartScreen uyarısı için).
+
+## 10i. QR adresi ve QR menü sayfası (2026-12-03)
+- **Alan adı:** `qr.scsoftware.com.tr` (kullanıcının mevcut alanı; secpos.app yok).
+- **Adres yapısı (işletmeye göre ayrı):** `https://qr.scsoftware.com.tr/<işletme kodu>/<masa kodu>`. Masasız `.../<işletme kodu>` = işletmenin genel menüsü (vitrin, paket). Masa kodu başka işletmeninse, yenilenmişse ya da işletme askıdaysa sayfa açılmaz.
+- **Sunucu:** `public_menu(p_code, p_table_token)` (anon okuyabilir; yalnız aktif kategori/ürün, ad, açıklama, fiyat, fotoğraf, tükendi, favori).
+- **Sayfa:** `qr-web/index.html` (tek dosya, telefon öncelikli, turkuaz). Arama, kategori hapları, alt kategoriler, öne çıkanlar, tükendi etiketi. `config.js` CI'da (QR menü paketle) ENV_JSON'dan üretilir.
+- **Barındırma:** TODO — alan adının DNS'i nerede yönetiliyor öğrenilecek; cPanel ise `.htaccess`, Cloudflare Pages ise `_redirects` hazır.
+- **Sonraki:** garson çağır / hesap iste düğmeleri + uygulamada bildirim, menü dilleri (TR/EN/RU/DE).

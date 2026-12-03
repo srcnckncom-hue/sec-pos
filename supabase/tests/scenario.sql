@@ -338,5 +338,41 @@ select public.regenerate_table_qr(:'b_t1') <> :'eski_qr' as qr_yenilendi \gset
 \endif
 reset role;
 
+-- QR menü (anon): doğru işletme + masa açılır; başka işletmenin masa kodu,
+-- eski (yenilenmiş) kod ve askıdaki işletme açılmaz.
+select code as b_code from public.businesses where id = :'biz_b' \gset
+select qr_token as yeni_qr from public.tables where id = :'b_t1' \gset
+select code as a_code from public.businesses where id <> :'biz_b' and code <> 'secpos-yonetim' order by created_at limit 1 \gset
+set role anon;
+select (public.public_menu(:'b_code', :'yeni_qr') -> 'table' ->> 'name') = 'T1' as qr_menu_ok \gset
+select public.public_menu(:'b_code') -> 'table' = 'null'::jsonb as qr_genel_ok \gset
+\if :qr_menu_ok
+\else
+  \echo 'HATA: QR menü açılmadı'
+  select 1/0 as test_basarisiz;
+\endif
+\if :qr_genel_ok
+\else
+  \echo 'HATA: genel menü'
+  select 1/0 as test_basarisiz;
+\endif
+set x.a_code = :'a_code';
+set x.b_code = :'b_code';
+set x.yeni_qr = :'yeni_qr';
+set x.eski_qr = :'eski_qr';
+do $t$
+declare ok boolean;
+begin
+  begin perform public.public_menu(current_setting('x.a_code'), current_setting('x.yeni_qr')); ok := false;
+  exception when no_data_found then ok := true; end;
+  if not ok then raise exception 'HATA: başka işletmenin masası açıldı'; end if;
+  begin perform public.public_menu(current_setting('x.b_code'), current_setting('x.eski_qr')); ok := false;
+  exception when no_data_found then ok := true; end;
+  if not ok then raise exception 'HATA: eski QR açıldı'; end if;
+end
+$t$;
+select count(*) = 0 as anon_tablo_yok from public.menu_items \gset
+reset role;
+
 select action, entity from public.audit_log order by id;
 \echo 'TÜM TESTLER GEÇTİ'

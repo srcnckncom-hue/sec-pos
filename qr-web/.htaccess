@@ -1,0 +1,9 @@
+# cPanel / Apache: her adres (/<isletme>/<masa>) menü sayfasını açar.
+Options -Indexes
+RewriteEngine On
+RewriteCond %{REQUEST_FILENAME} -f
+RewriteRule ^ - [L]
+RewriteRule ^ /index.html [L]
+<Files "index.html">
+  Header set Cache-Control "no-cache"
+</Files>
