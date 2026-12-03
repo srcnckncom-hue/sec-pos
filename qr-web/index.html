@@ -3,66 +3,124 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#06B6D4">
+<meta name="theme-color" content="#000000">
 <meta name="robots" content="noindex">
 <title>Menü</title>
 <!--SECPOS_CONFIG-->
 <style>
   :root {
-    --primary: #06B6D4; --deep: #0891B2; --bg: #F1F3F6; --ink: #1B1F26;
-    --muted: #6B7280; --border: #E3E7ED; --chip: #EEF1F5; --red: #EF4444;
+    --black: #000; --ink: #111; --gray: #6b6b6b; --line: #e5e5e5; --soft: #f5f5f5; --white: #fff;
+    --nav: 64px;
   }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; background: var(--bg); color: var(--ink);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
-    -webkit-tap-highlight-color: transparent; }
-  .wrap { max-width: 720px; margin: 0 auto; padding-bottom: 40px; }
-  header { background: linear-gradient(135deg, #22C9E0, #0AA2BE); color: #fff;
-    padding: calc(22px + env(safe-area-inset-top)) 20px 26px; border-radius: 0 0 28px 28px; }
-  header h1 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -.3px; }
-  header .table { display: inline-flex; gap: 6px; align-items: center; margin-top: 10px;
-    background: rgba(255,255,255,.2); padding: 6px 12px; border-radius: 999px; font-weight: 600; font-size: 14px; }
-  .bar { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 12px 16px 8px; }
-  .search { width: 100%; height: 46px; border-radius: 999px; border: 1.5px solid var(--border);
-    background: #fff; padding: 0 18px; font-size: 16px; outline: none; }
-  .search:focus { border-color: var(--primary); }
-  .pills { display: flex; gap: 8px; overflow-x: auto; padding: 10px 0 4px; scrollbar-width: none; }
-  .pills::-webkit-scrollbar { display: none; }
-  .pill { flex: 0 0 auto; border: 0; background: #fff; color: var(--ink); padding: 10px 16px;
-    border-radius: 999px; font-size: 14px; font-weight: 600; border: 1.5px solid var(--border); cursor: pointer; }
-  .pill.on { background: var(--primary); border-color: var(--primary); color: #fff; }
-  section { padding: 8px 16px 0; }
-  h2 { font-size: 19px; margin: 18px 4px 10px; }
-  h3 { font-size: 15px; margin: 14px 4px 8px; color: var(--muted); font-weight: 600; }
-  .item { display: flex; gap: 14px; background: #fff; border-radius: 20px; padding: 12px;
-    margin-bottom: 10px; border: 1px solid var(--border); }
-  .item img, .item .ph { width: 84px; height: 84px; border-radius: 16px; object-fit: cover; flex: 0 0 auto; }
-  .item .ph { background: var(--chip); color: var(--deep); display: flex; align-items: center;
-    justify-content: center; font-weight: 800; font-size: 26px; }
-  .item .body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-  .item .name { font-weight: 700; font-size: 16px; }
-  .item .desc { color: var(--muted); font-size: 13px; margin-top: 3px; line-height: 1.35; }
-  .item .price { margin-top: auto; padding-top: 8px; font-weight: 800; color: var(--deep); font-size: 16px; }
-  .item.off { opacity: .55; }
-  .tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px;
-    background: #FEE2E2; color: var(--red); margin-left: 6px; vertical-align: middle; }
-  .center { text-align: center; padding: 80px 24px; color: var(--muted); }
-  .center b { display: block; color: var(--ink); font-size: 20px; margin-bottom: 8px; }
-  .spin { width: 36px; height: 36px; border-radius: 50%; border: 4px solid var(--border);
-    border-top-color: var(--primary); margin: 0 auto 16px; animation: s 0.8s linear infinite; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: var(--white); color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
+  /* Tipografi: başlıklar 13px/600, paragraflar 12px/500 */
+  h1, h2, h3, .t { font-size: 13px; font-weight: 600; line-height: 1.35; letter-spacing: .02em; }
+  p, .p, input, textarea, button { font-size: 12px; font-weight: 500; line-height: 1.45; font-family: inherit; }
+  .up { text-transform: uppercase; letter-spacing: .12em; }
+  .muted { color: var(--gray); }
+  button { cursor: pointer; border: 0; background: none; color: inherit; }
+  .wrap { max-width: 640px; margin: 0 auto; padding-bottom: calc(var(--nav) + env(safe-area-inset-bottom) + 24px); }
+
+  header { background: var(--black); color: var(--white); padding: calc(28px + env(safe-area-inset-top)) 20px 22px; }
+  header .brand { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  header .table { margin-top: 14px; display: flex; gap: 8px; align-items: center; }
+  header .table span { border: 1px solid var(--white); padding: 5px 10px; }
+  header .table i { color: #9a9a9a; font-style: normal; }
+
+  .sticky { position: sticky; top: 0; z-index: 10; background: var(--white); border-bottom: 1px solid var(--black); }
+  .search { display: none; border-bottom: 1px solid var(--line); }
+  .search.on { display: block; }
+  .search input { width: 100%; height: 48px; border: 0; outline: none; padding: 0 20px; background: var(--white); }
+  .tabs { display: flex; overflow-x: auto; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab { flex: 0 0 auto; padding: 15px 16px 13px; border-bottom: 2px solid transparent; color: var(--gray); }
+  .tab.on { color: var(--black); border-bottom-color: var(--black); }
+
+  section { padding: 0 20px; }
+  section > h2 { padding: 28px 0 10px; border-bottom: 1px solid var(--black); }
+  section > h3 { padding: 18px 0 8px; color: var(--gray); }
+
+  .item { display: flex; gap: 14px; padding: 16px 0; border-bottom: 1px solid var(--line); }
+  .item .img { width: 76px; height: 76px; flex: 0 0 auto; background: var(--soft); object-fit: cover;
+    display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; }
+  .item .body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+  .item .row { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; margin-top: auto; padding-top: 6px; }
+  .item.off { opacity: .45; }
+  .badge { display: inline-block; border: 1px solid var(--black); padding: 1px 6px; margin-left: 6px;
+    font-size: 10px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; vertical-align: 1px; }
+
+  .add { width: 34px; height: 34px; background: var(--black); color: var(--white); font-size: 18px; line-height: 1; }
+  .qty { display: flex; align-items: center; border: 1px solid var(--black); }
+  .qty button { width: 32px; height: 32px; font-size: 16px; }
+  .qty b { min-width: 22px; text-align: center; font-size: 13px; font-weight: 600; }
+
+  nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--white);
+    border-top: 1px solid var(--black); padding-bottom: env(safe-area-inset-bottom); }
+  nav .in { max-width: 640px; margin: 0 auto; display: flex; height: var(--nav); }
+  nav button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    color: var(--gray); position: relative; }
+  nav button.on { color: var(--black); }
+  nav button + button { border-left: 1px solid var(--line); }
+  nav svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.6; }
+  nav .n { position: absolute; top: 8px; left: calc(50% + 6px); background: var(--black); color: var(--white);
+    font-size: 10px; font-weight: 600; min-width: 18px; height: 18px; padding: 0 5px; display: flex; align-items: center; justify-content: center; }
+
+  .veil { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 30; opacity: 0; pointer-events: none; transition: opacity .2s; }
+  .veil.on { opacity: 1; pointer-events: auto; }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 31; background: var(--white);
+    border-top: 2px solid var(--black); transform: translateY(100%); transition: transform .25s ease;
+    max-height: 86vh; display: flex; flex-direction: column; padding-bottom: env(safe-area-inset-bottom); }
+  .sheet.on { transform: none; }
+  .sheet .hd { display: flex; justify-content: space-between; align-items: center; padding: 18px 20px; border-bottom: 1px solid var(--line); }
+  .sheet .bd { overflow-y: auto; padding: 4px 20px 8px; }
+  .sheet .ft { padding: 14px 20px 18px; border-top: 1px solid var(--line); }
+  .x { width: 34px; height: 34px; border: 1px solid var(--black); font-size: 16px; }
+  .line { display: flex; gap: 12px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .line .nm { flex: 1; min-width: 0; }
+  .sum { display: flex; justify-content: space-between; padding: 16px 0 4px; }
+  textarea { width: 100%; border: 1px solid var(--black); padding: 10px 12px; outline: none; resize: none; margin-top: 14px; }
+  .btn { width: 100%; height: 52px; background: var(--black); color: var(--white); font-size: 13px; font-weight: 600;
+    letter-spacing: .12em; text-transform: uppercase; }
+  .btn:disabled { background: #9a9a9a; }
+  .btn.ghost { background: var(--white); color: var(--black); border: 1px solid var(--black); }
+  .big { display: grid; gap: 10px; padding: 16px 0; }
+  .big button { display: flex; align-items: center; gap: 14px; padding: 18px; border: 1px solid var(--black); text-align: left; }
+  .big button:disabled { opacity: .4; }
+  .big svg { width: 26px; height: 26px; stroke: currentColor; fill: none; stroke-width: 1.6; flex: 0 0 auto; }
+
+  .toast { position: fixed; left: 12px; right: 12px; top: calc(12px + env(safe-area-inset-top)); z-index: 40;
+    max-width: 616px; margin: 0 auto; background: var(--black); color: var(--white); padding: 14px 16px;
+    transform: translateY(-140%); transition: transform .25s ease; }
+  .toast.on { transform: none; }
+  .center { text-align: center; padding: 90px 28px; }
+  .center h1 { margin-bottom: 8px; }
+  .spin { width: 28px; height: 28px; border: 2px solid var(--line); border-top-color: var(--black);
+    margin: 0 auto 16px; animation: s .8s linear infinite; }
   @keyframes s { to { transform: rotate(360deg); } }
-  footer { text-align: center; color: var(--muted); font-size: 12px; padding: 24px; }
+  footer { text-align: center; padding: 28px 20px 8px; }
 </style>
 </head>
 <body>
-<div class="wrap" id="app"><div class="center"><div class="spin"></div>Menü yükleniyor…</div></div>
+<div class="wrap" id="app"><div class="center"><div class="spin"></div><p class="muted">Menü yükleniyor</p></div></div>
+<div class="toast" id="toast"><p></p></div>
 <script>
 (function () {
   var cfg = window.SECPOS_CONFIG || {};
   var app = document.getElementById('app');
   var parts = location.pathname.split('/').filter(Boolean);
-  var code = (parts[0] || '').toLowerCase();
-  var token = parts[1] || null;
+  var code = decodeURIComponent(parts[0] || '').toLowerCase();
+  var token = parts[1] ? decodeURIComponent(parts[1]) : null;
+
+  var ICON = {
+    menu: '<svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>',
+    search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>',
+    bag: '<svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6L5 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>',
+    bell: '<svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>',
+    bill: '<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3z"/><path d="M9 8h6M9 12h6"/></svg>'
+  };
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -81,19 +139,35 @@
     return path ? cfg.supabaseUrl + '/storage/v1/object/public/menu-images/' + path.split('/').map(encodeURIComponent).join('/') : null;
   }
   function fail(title, text) {
-    app.innerHTML = '<div class="center"><b>' + esc(title) + '</b>' + esc(text) + '</div>';
+    app.innerHTML = '<div class="center"><h1 class="up">' + esc(title) + '</h1><p class="muted">' + esc(text) + '</p></div>';
+  }
+  var toastTimer;
+  function toast(text) {
+    var t = document.getElementById('toast');
+    t.firstChild.textContent = text;
+    t.classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove('on'); }, 3200);
+  }
+  function rpc(name, body) {
+    return fetch(cfg.supabaseUrl + '/rest/v1/rpc/' + name, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: cfg.supabaseKey, Authorization: 'Bearer ' + cfg.supabaseKey },
+      body: JSON.stringify(body)
+    }).then(function (r) {
+      return r.text().then(function (txt) {
+        var j = null;
+        try { j = txt ? JSON.parse(txt) : null; } catch (e) { j = null; }
+        if (!r.ok) throw new Error((j && j.message) || 'Bağlantı sorunu');
+        return j;
+      });
+    });
   }
 
   if (!code) return fail('SEC POS QR Menü', 'Menüyü görmek için masadaki QR kodunu okutun.');
   if (!cfg.supabaseUrl || !cfg.supabaseKey) return fail('Ayar eksik', 'Sayfa paketlenirken ayar eklenmemiş.');
 
-  fetch(cfg.supabaseUrl + '/rest/v1/rpc/public_menu', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', apikey: cfg.supabaseKey, Authorization: 'Bearer ' + cfg.supabaseKey },
-    body: JSON.stringify({ p_code: code, p_table_token: token })
-  }).then(function (r) {
-    return r.json().then(function (j) { if (!r.ok) throw j; return j; });
-  }).then(render).catch(function (e) {
+  rpc('public_menu', { p_code: code, p_table_token: token }).then(render).catch(function (e) {
     var msg = e && e.message ? e.message : '';
     if (/Masa bulunamadı/.test(msg)) fail('QR kodu geçersiz', 'Bu masanın QR kodu değişmiş olabilir. Lütfen personele haber verin.');
     else if (/İşletme bulunamadı/.test(msg)) fail('Menü bulunamadı', 'Bu işletmenin menüsü şu an açık değil.');
@@ -101,61 +175,217 @@
   });
 
   function render(data) {
-    var b = data.business, t = data.table;
+    var b = data.business, t = data.table, f = data.features || {};
+    var canOrder = !!(f.ordering && t), canCall = !!(f.waiter_call && t);
     document.title = b.name + ' · Menü';
+
     var cats = data.categories, items = data.items;
-    var tops = cats.filter(function (c) { return !c.parent_id; });
+    var byId = {};
+    items.forEach(function (i) { byId[i.id] = i; });
     var children = function (id) { return cats.filter(function (c) { return c.parent_id === id; }); };
     var itemsOf = function (id) { return items.filter(function (i) { return i.category_id === id; }); };
-    var hasItems = function (c) { return itemsOf(c.id).length || children(c.id).some(function (s) { return itemsOf(s.id).length; }); };
-    tops = tops.filter(hasItems);
+    var tops = cats.filter(function (c) {
+      return !c.parent_id && (itemsOf(c.id).length || children(c.id).some(function (s) { return itemsOf(s.id).length; }));
+    });
     var favs = items.filter(function (i) { return i.favorite; });
 
-    var head = '<header><h1>' + esc(b.name) + '</h1>' +
-      (t ? '<div class="table">🍽 ' + esc(t.name) + (t.area ? ' · ' + esc(t.area) : '') + '</div>' : '') + '</header>';
-    var pills = '<div class="pills">' +
-      (favs.length ? '<button class="pill" data-go="fav">⭐ Öne çıkanlar</button>' : '') +
-      tops.map(function (c) { return '<button class="pill" data-go="c' + c.id + '">' + esc(c.name) + '</button>'; }).join('') + '</div>';
-    app.innerHTML = head + '<div class="bar"><input class="search" type="search" placeholder="Ürün ara" aria-label="Ürün ara">' + pills + '</div><div id="list"></div><footer>SEC POS QR Menü</footer>';
+    // Sepet: bu masaya özel, sayfa yenilense de kalır.
+    var cartKey = 'secpos-cart-' + code + '-' + token;
+    var cart = {};
+    try { cart = JSON.parse(sessionStorage.getItem(cartKey) || '{}') || {}; } catch (e) { cart = {}; }
+    Object.keys(cart).forEach(function (id) { if (!byId[id] || !byId[id].available) delete cart[id]; });
+    function saveCart() { try { sessionStorage.setItem(cartKey, JSON.stringify(cart)); } catch (e) { /* gizli sekme */ } }
+    function cartCount() { return Object.keys(cart).reduce(function (n, id) { return n + cart[id]; }, 0); }
+    function cartTotal() { return Object.keys(cart).reduce(function (n, id) { return n + cart[id] * byId[id].price_kurus; }, 0); }
+
+    var navItems = [['menu', 'Menü', ICON.menu], ['search', 'Ara', ICON.search]];
+    if (canOrder) navItems.push(['cart', 'Sepet', ICON.bag]);
+    if (canCall) navItems.push(['call', 'Garson', ICON.bell]);
+
+    app.innerHTML =
+      '<header><div class="brand"><h1 class="up">' + esc(b.name) + '</h1><p class="muted up">Menü</p></div>' +
+      (t ? '<div class="table"><span class="t up">' + esc(t.name) + '</span>' + (t.area ? '<i class="p">' + esc(t.area) + '</i>' : '') + '</div>' : '') +
+      '</header>' +
+      '<div class="sticky"><div class="search" id="sbox"><input id="q" type="search" placeholder="Ürün ara" aria-label="Ürün ara"></div>' +
+      '<div class="tabs" id="tabs">' +
+      (favs.length ? '<button class="tab t up" data-go="fav">Öne çıkanlar</button>' : '') +
+      tops.map(function (c) { return '<button class="tab t up" data-go="c' + c.id + '">' + esc(c.name) + '</button>'; }).join('') +
+      '</div></div>' +
+      '<div id="list"></div>' +
+      '<footer><p class="muted">SEC POS</p></footer>';
+
+    document.body.insertAdjacentHTML('beforeend',
+      '<nav><div class="in">' + navItems.map(function (n) {
+        return '<button data-nav="' + n[0] + '">' + n[2] + '<span class="p">' + n[1] + '</span>' +
+          (n[0] === 'cart' ? '<span class="n" id="cn" hidden></span>' : '') + '</button>';
+      }).join('') + '</div></nav>' +
+      '<div class="veil" id="veil"></div><div class="sheet" id="sheet"></div>');
 
     var list = document.getElementById('list');
+    var q = document.getElementById('q');
+
+    function control(i) {
+      if (!canOrder || !i.available) return '';
+      var n = cart[i.id] || 0;
+      if (!n) return '<button class="add" data-add="' + i.id + '" aria-label="Sepete ekle">+</button>';
+      return '<div class="qty"><button data-dec="' + i.id + '" aria-label="Azalt">−</button><b>' + n +
+        '</b><button data-add="' + i.id + '" aria-label="Artır">+</button></div>';
+    }
     function card(i) {
       var src = img(i.image_path);
-      return '<div class="item' + (i.available ? '' : ' off') + '">' +
-        (src ? '<img loading="lazy" src="' + esc(src) + '" alt="">' : '<div class="ph">' + esc((i.name || '?').charAt(0).toLocaleUpperCase('tr-TR')) + '</div>') +
-        '<div class="body"><div class="name">' + esc(i.name) + (i.available ? '' : '<span class="tag">Tükendi</span>') + '</div>' +
-        (i.description ? '<div class="desc">' + esc(i.description) + '</div>' : '') +
-        '<div class="price">' + money(i.price_kurus) + '</div></div></div>';
+      return '<div class="item' + (i.available ? '' : ' off') + '" id="i' + i.id + '">' +
+        (src ? '<img class="img" loading="lazy" src="' + esc(src) + '" alt="">'
+             : '<div class="img">' + esc((i.name || '?').charAt(0).toLocaleUpperCase('tr-TR')) + '</div>') +
+        '<div class="body"><h3>' + esc(i.name) + (i.available ? '' : '<span class="badge">Tükendi</span>') + '</h3>' +
+        (i.description ? '<p class="muted">' + esc(i.description) + '</p>' : '') +
+        '<div class="row"><span class="t">' + money(i.price_kurus) + '</span><span data-ctl="' + i.id + '">' + control(i) + '</span></div>' +
+        '</div></div>';
     }
-    function draw(q) {
-      if (q) {
-        var f = fold(q), hits = items.filter(function (i) { return fold(i.name + ' ' + (i.description || '')).indexOf(f) >= 0; });
-        list.innerHTML = '<section>' + (hits.length ? hits.map(card).join('') : '<div class="center">Sonuç yok</div>') + '</section>';
+    function draw(query) {
+      if (query) {
+        var fq = fold(query), hits = items.filter(function (i) { return fold(i.name + ' ' + (i.description || '')).indexOf(fq) >= 0; });
+        list.innerHTML = '<section>' + (hits.length ? hits.map(card).join('') : '<div class="center"><p class="muted">Sonuç yok</p></div>') + '</section>';
         return;
       }
       var html = '';
-      if (favs.length) html += '<section id="fav"><h2>⭐ Öne çıkanlar</h2>' + favs.map(card).join('') + '</section>';
+      if (favs.length) html += '<section id="fav"><h2 class="up">Öne çıkanlar</h2>' + favs.map(card).join('') + '</section>';
       tops.forEach(function (c) {
-        html += '<section id="c' + c.id + '"><h2>' + esc(c.name) + '</h2>' + itemsOf(c.id).map(card).join('');
+        html += '<section id="c' + c.id + '"><h2 class="up">' + esc(c.name) + '</h2>' + itemsOf(c.id).map(card).join('');
         children(c.id).forEach(function (s) {
           var its = itemsOf(s.id);
-          if (its.length) html += '<h3>' + esc(s.name) + '</h3>' + its.map(card).join('');
+          if (its.length) html += '<h3 class="up">' + esc(s.name) + '</h3>' + its.map(card).join('');
         });
         html += '</section>';
       });
-      list.innerHTML = html || '<div class="center">Menüde henüz ürün yok.</div>';
+      list.innerHTML = html || '<div class="center"><p class="muted">Menüde henüz ürün yok.</p></div>';
     }
-    draw('');
-    app.querySelector('.search').addEventListener('input', function (e) { draw(e.target.value.trim()); });
-    app.querySelectorAll('.pill').forEach(function (p) {
-      p.addEventListener('click', function () {
-        app.querySelector('.search').value = ''; draw('');
-        app.querySelectorAll('.pill').forEach(function (x) { x.classList.remove('on'); });
-        p.classList.add('on');
-        var el = document.getElementById(p.getAttribute('data-go'));
-        if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - app.querySelector('.bar').offsetHeight, behavior: 'smooth' });
+    function refreshControls() {
+      document.querySelectorAll('[data-ctl]').forEach(function (el) {
+        var i = byId[el.getAttribute('data-ctl')];
+        if (i) el.innerHTML = control(i);
       });
+      var cn = document.getElementById('cn');
+      if (cn) { var n = cartCount(); cn.hidden = !n; cn.textContent = n; }
+    }
+    function change(id, d) {
+      var n = (cart[id] || 0) + d;
+      if (n <= 0) delete cart[id]; else cart[id] = Math.min(n, 20);
+      saveCart();
+      refreshControls();
+      if (sheetKind === 'cart') openCart();
+    }
+
+    // Alt sayfa (sheet)
+    var veil = document.getElementById('veil'), sheet = document.getElementById('sheet'), sheetKind = null;
+    function openSheet(kind, title, body, foot) {
+      sheetKind = kind;
+      sheet.innerHTML = '<div class="hd"><h2 class="up">' + esc(title) + '</h2><button class="x" data-close aria-label="Kapat">✕</button></div>' +
+        '<div class="bd">' + body + '</div>' + (foot ? '<div class="ft">' + foot + '</div>' : '');
+      veil.classList.add('on'); sheet.classList.add('on');
+    }
+    function closeSheet() {
+      sheetKind = null; veil.classList.remove('on'); sheet.classList.remove('on');
+      setActive('menu');
+    }
+    veil.addEventListener('click', closeSheet);
+
+    var note = '';
+    function openCart() {
+      var ids = Object.keys(cart);
+      if (!ids.length) {
+        return openSheet('cart', 'Sepet', '<div class="center" style="padding:48px 0"><p class="muted">Sepetiniz boş. Ürünlerin yanındaki + ile ekleyin.</p></div>');
+      }
+      var body = ids.map(function (id) {
+        var i = byId[id];
+        return '<div class="line"><div class="nm"><h3>' + esc(i.name) + '</h3><p class="muted">' + money(i.price_kurus) + '</p></div>' +
+          '<div class="qty"><button data-dec="' + id + '">−</button><b>' + cart[id] + '</b><button data-add="' + id + '">+</button></div>' +
+          '<span class="t" style="min-width:72px;text-align:right">' + money(i.price_kurus * cart[id]) + '</span></div>';
+      }).join('') +
+        '<textarea id="note" rows="2" maxlength="300" placeholder="Not (ör. şekersiz, az pişmiş)">' + esc(note) + '</textarea>' +
+        '<div class="sum"><h2 class="up">Toplam</h2><h2>' + money(cartTotal()) + '</h2></div>' +
+        '<p class="muted">Siparişiniz personel onayladıktan sonra hazırlanır.</p>';
+      openSheet('cart', 'Sepet', body, '<button class="btn" id="send">Siparişi gönder</button>');
+      document.getElementById('note').addEventListener('input', function (e) { note = e.target.value; });
+    }
+    function sendOrder(btn) {
+      btn.disabled = true; btn.textContent = 'Gönderiliyor';
+      var payload = Object.keys(cart).map(function (id) { return { menu_item_id: id, quantity: cart[id] }; });
+      rpc('qr_order', { p_code: code, p_table_token: token, p_items: payload, p_note: note || null }).then(function () {
+        cart = {}; note = ''; saveCart(); refreshControls();
+        openSheet('done', 'Sipariş iletildi', '<div class="center" style="padding:40px 0"><h2 class="up">Teşekkürler</h2>' +
+          '<p class="muted">Siparişiniz personele iletildi. Onaylandığında hazırlanmaya başlanacak.</p></div>',
+          '<button class="btn ghost" data-close>Menüye dön</button>');
+      }).catch(function (e) {
+        btn.disabled = false; btn.textContent = 'Siparişi gönder';
+        toast(e.message || 'Sipariş gönderilemedi');
+      });
+    }
+
+    var cooldown = {};
+    function openCall() {
+      var now = Date.now();
+      function row(kind, icon, title, text) {
+        var wait = cooldown[kind] && cooldown[kind] > now;
+        return '<button data-call="' + kind + '"' + (wait ? ' disabled' : '') + '>' + icon +
+          '<span><h3 class="up">' + title + '</h3><p class="muted">' + (wait ? 'İsteğiniz iletildi' : text) + '</p></span></button>';
+      }
+      openSheet('call', 'Garson', '<div class="big">' +
+        row('waiter', ICON.bell, 'Garson çağır', 'Masanıza bir garson gelsin.') +
+        row('bill', ICON.bill, 'Hesap iste', 'Hesabınız masanıza getirilsin.') + '</div>');
+    }
+    function call(kind, btn) {
+      btn.disabled = true;
+      rpc('qr_call', { p_code: code, p_table_token: token, p_kind: kind }).then(function () {
+        cooldown[kind] = Date.now() + 60000;
+        closeSheet();
+        toast(kind === 'bill' ? 'Hesap isteğiniz iletildi' : 'Garson çağrıldı, birazdan masanızda');
+      }).catch(function (e) {
+        btn.disabled = false;
+        toast(e.message || 'İstek gönderilemedi');
+      });
+    }
+
+    function setActive(name) {
+      document.querySelectorAll('nav button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-nav') === name); });
+    }
+    setActive('menu');
+
+    document.addEventListener('click', function (e) {
+      var el = e.target.closest('button');
+      if (!el) return;
+      if (el.hasAttribute('data-add')) return change(el.getAttribute('data-add'), 1);
+      if (el.hasAttribute('data-dec')) return change(el.getAttribute('data-dec'), -1);
+      if (el.hasAttribute('data-close')) return closeSheet();
+      if (el.id === 'send') return sendOrder(el);
+      if (el.hasAttribute('data-call')) return call(el.getAttribute('data-call'), el);
+      if (el.hasAttribute('data-go')) {
+        q.value = ''; draw('');
+        document.getElementById('sbox').classList.remove('on');
+        document.querySelectorAll('.tab').forEach(function (x) { x.classList.toggle('on', x === el); });
+        var target = document.getElementById(el.getAttribute('data-go'));
+        var bar = document.querySelector('.sticky');
+        if (target) window.scrollTo({ top: target.getBoundingClientRect().top + window.scrollY - bar.offsetHeight, behavior: 'smooth' });
+        return;
+      }
+      var nav = el.getAttribute('data-nav');
+      if (!nav) return;
+      setActive(nav);
+      if (nav === 'menu') {
+        closeSheet(); document.getElementById('sbox').classList.remove('on'); q.value = ''; draw('');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } else if (nav === 'search') {
+        closeSheet(); setActive('search');
+        var box = document.getElementById('sbox');
+        box.classList.add('on');
+        window.scrollTo({ top: document.querySelector('header').offsetHeight, behavior: 'smooth' });
+        q.focus();
+      } else if (nav === 'cart') { openCart(); setActive('cart'); }
+      else if (nav === 'call') { openCall(); setActive('call'); }
     });
+    q.addEventListener('input', function () { draw(q.value.trim()); });
+
+    draw('');
+    refreshControls();
   }
 })();
 </script>

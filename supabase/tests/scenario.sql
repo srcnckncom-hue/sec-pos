@@ -374,5 +374,72 @@ $t$;
 select count(*) = 0 as anon_tablo_yok from public.menu_items \gset
 reset role;
 
+-- QR garson çağırma ve sipariş: ayar kapalıyken çalışmaz; açılınca çağrı tekrar
+-- açılmaz; sipariş onaylanınca masanın adisyonuna eklenir; başka işletme göremez.
+set role anon;
+do $t$
+declare ok boolean;
+begin
+  begin perform public.qr_call(current_setting('x.b_code'), current_setting('x.yeni_qr'), 'waiter'); ok := false;
+  exception when insufficient_privilege then ok := true; end;
+  if not ok then raise exception 'HATA: kapalı ayarla garson çağrıldı'; end if;
+end
+$t$;
+reset role;
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+insert into public.business_settings (business_id, qr_ordering_enabled, qr_waiter_call_enabled)
+values (:'biz_b', true, true)
+on conflict (business_id) do update set qr_ordering_enabled = true, qr_waiter_call_enabled = true;
+insert into public.menu_categories (business_id, name) values (:'biz_b', 'İçecek') returning id as b_cat \gset
+insert into public.menu_items (business_id, category_id, name, price_kurus) values (:'biz_b', :'b_cat', 'Çay', 2500) returning id as b_cay \gset
+reset role;
+set role anon;
+select public.qr_call(:'b_code', :'yeni_qr', 'waiter') as cagri1 \gset
+select public.qr_call(:'b_code', :'yeni_qr', 'waiter') = :'cagri1' as cagri_tek \gset
+select (public.public_menu(:'b_code', :'yeni_qr') -> 'features' ->> 'ordering')::boolean as siparis_acik \gset
+select public.qr_order(:'b_code', :'yeni_qr', jsonb_build_array(jsonb_build_object('menu_item_id', :'b_cay', 'quantity', 3)), 'Şekersiz') as qr_sip \gset
+reset role;
+\if :cagri_tek
+\else
+  \echo 'HATA: aynı çağrı iki kez açıldı'
+  select 1/0 as test_basarisiz;
+\endif
+\if :siparis_acik
+\else
+  \echo 'HATA: menü sipariş özelliğini göstermiyor'
+  select 1/0 as test_basarisiz;
+\endif
+select total_kurus = 7500 as qr_toplam from public.table_calls where id = :'qr_sip' \gset
+\if :qr_toplam
+\else
+  \echo 'HATA: QR sipariş tutarı'
+  select 1/0 as test_basarisiz;
+\endif
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+select count(*) = 0 as qr_izole from public.table_calls \gset
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+select public.accept_qr_order(:'qr_sip') as qr_order_id \gset
+select public.resolve_table_call(:'cagri1');
+select count(*) = 1 and sum(quantity) = 3 as qr_eklendi from public.order_items where order_id = :'qr_order_id' \gset
+select count(*) = 0 as qr_acik_yok from public.table_calls where status = 'open' \gset
+reset role;
+\if :qr_izole
+\else
+  \echo 'HATA: başka işletmenin çağrıları görünüyor'
+  select 1/0 as test_basarisiz;
+\endif
+\if :qr_eklendi
+\else
+  \echo 'HATA: QR sipariş adisyona eklenmedi'
+  select 1/0 as test_basarisiz;
+\endif
+\if :qr_acik_yok
+\else
+  \echo 'HATA: istekler kapanmadı'
+  select 1/0 as test_basarisiz;
+\endif
+
 select action, entity from public.audit_log order by id;
 \echo 'TÜM TESTLER GEÇTİ'

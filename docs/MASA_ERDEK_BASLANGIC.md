@@ -165,3 +165,12 @@ Kafe ve restoranlar için **QR menü + garson çağırma + adisyon (masa, sipari
 - **Sayfa:** `qr-web/index.html` (tek dosya, telefon öncelikli, turkuaz). Arama, kategori hapları, alt kategoriler, öne çıkanlar, tükendi etiketi. `config.js` CI'da (QR menü paketle) ENV_JSON'dan üretilir.
 - **Barındırma:** Güzel Hosting (guzel.net.tr), DirectAdmin. Alt alan adı `qr`, klasör `public_html/qr` (DirectAdmin varsayılanı), Let's Encrypt SSL. Dosyalar "QR menü paketle" çıktısından yüklenir; menü verisi canlı geldiği için menü değişince yeniden yükleme gerekmez, yalnız sayfa tasarımı değişince.
 - **Sonraki:** garson çağır / hesap iste düğmeleri + uygulamada bildirim, menü dilleri (TR/EN/RU/DE).
+
+## 10j. QR menü tasarımı, garson çağırma ve QR sipariş (2026-12-03)
+- **Menü sayfası yeni tasarım:** siyah-beyaz, keskin köşeler (yuvarlak yok), siyah üst bant, büyük harf başlıklar. Tipografi kullanıcı isteği: **başlıklar 13px/600, paragraflar 12px/500**.
+- **Sabit alt menü:** Menü · Ara · Sepet (adet rozeti) · Garson. Sepet ve Garson yalnız ayar açıksa ve masa QR'ı ise görünür.
+- **Ayar:** Ayarlar → **QR Menü**: "Garson çağırma ve hesap isteme", "QR'dan sipariş verme" (ikisi de varsayılan kapalı; `business_settings.qr_waiter_call_enabled`, `qr_ordering_enabled`).
+- **İstekler:** `table_calls` (waiter / bill / order; open / done / rejected). Aynı masada açık aynı istek varsa yenisi açılmaz; masa başına en çok 3 bekleyen sipariş; sepette en çok 30 satır, satır başına en çok 20 adet; fiyat sunucuda hesaplanır.
+- **QR sipariş doğrudan adisyona yazılmaz:** personel **Onayla** deyince `accept_qr_order` masanın adisyonuna ekler (QR fotoğrafıyla uzaktan sahte sipariş riski). Reddet de var.
+- **Uygulamada:** ana ekranda zil simgesi + sayı, yeni istekte üstte bildirim, masa kartında istek simgesi (garson kırmızı, hesap mor, sipariş yeşil); açık masalar sekmesinde isteği olan masalar da görünür. Realtime.
+- **Sonraki:** telefona bildirim (uygulama kapalıyken; FCM), menü dilleri.

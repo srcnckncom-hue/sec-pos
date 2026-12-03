@@ -9,7 +9,10 @@ import '../../core/theme/app_spacing.dart';
 import '../../core/widgets/async_view.dart';
 import '../../core/widgets/brand.dart';
 import '../../data/models.dart';
+import '../../core/widgets/dialogs.dart';
 import '../../data/providers.dart';
+import '../../data/table_calls.dart';
+import '../calls/calls_sheet.dart';
 import '../auth/session.dart';
 import '../order/order_screen.dart';
 import 'app_drawer.dart';
@@ -29,6 +32,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   final _search = TextEditingController();
   int _tab = 0;
   OrderChangesSubscription? _subscription;
+  TableCallsSubscription? _calls;
 
   @override
   void initState() {
@@ -42,12 +46,25 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           if (mounted) ref.invalidate(openOrdersProvider);
         },
       );
+      _calls = TableCallsSubscription(
+        businessId: session.businessId,
+        onInsert: (tableId, kind) {
+          if (!mounted) return;
+          final tables = ref.read(tablesProvider).value ?? const <DiningTable>[];
+          final name = tables.where((t) => t.id == tableId).map((t) => t.name).firstOrNull ?? 'Bir masa';
+          showMessage(context, '$name: ${kind.label.toLowerCase()}');
+        },
+        onChange: () {
+          if (mounted) ref.invalidate(openCallsProvider);
+        },
+      );
     }
   }
 
   @override
   void dispose() {
     _subscription?.close();
+    _calls?.close();
     _search.dispose();
     super.dispose();
   }
@@ -56,6 +73,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     ref.invalidate(areasProvider);
     ref.invalidate(tablesProvider);
     ref.invalidate(openOrdersProvider);
+    ref.invalidate(openCallsProvider);
     await ref.read(openOrdersProvider.future);
   }
 
@@ -64,6 +82,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final session = ref.watch(staffSessionProvider).value;
     final areas = ref.watch(areasProvider);
     final businessName = session?.businessName ?? 'SEC POS';
+    final callCount = ref.watch(openCallsProvider).value?.length ?? 0;
 
     return Scaffold(
       key: _scaffoldKey,
@@ -76,11 +95,29 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               onMenu: () => _scaffoldKey.currentState?.openDrawer(),
               search: _search,
               onSearchChanged: () => setState(() {}),
-              trailing: PopupMenuButton<String>(
-                icon: const Icon(Icons.more_vert, color: AppColors.primary),
-                onSelected: (_) => _refresh(),
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'refresh', child: Text('Yenile')),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: 'QR istekleri',
+                    onPressed: () => showCallsSheet(context),
+                    icon: Badge(
+                      isLabelVisible: callCount > 0,
+                      label: Text('$callCount'),
+                      backgroundColor: AppColors.red,
+                      child: Icon(
+                        callCount > 0 ? Icons.notifications_active_rounded : Icons.notifications_none_rounded,
+                        color: callCount > 0 ? AppColors.red : AppColors.primary,
+                      ),
+                    ),
+                  ),
+                  PopupMenuButton<String>(
+                    icon: const Icon(Icons.more_vert, color: AppColors.primary),
+                    onSelected: (_) => _refresh(),
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: 'refresh', child: Text('Yenile')),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -128,6 +165,7 @@ class _TablesGrid extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tables = ref.watch(tablesProvider);
     final orders = ref.watch(openOrdersProvider);
+    final calls = ref.watch(openCallsProvider).value ?? const <TableCall>[];
 
     return AsyncView<List<DiningTable>>(
       value: tables,
@@ -140,9 +178,14 @@ class _TablesGrid extends ConsumerWidget {
           if (tableId != null) (byTable[tableId] ??= []).add(order);
         }
 
+        final callsByTable = <String, List<TableCall>>{};
+        for (final c in calls) {
+          (callsByTable[c.tableId] ??= []).add(c);
+        }
+
         final q = foldForSearch(query);
         var visible = areaId == null
-            ? tableList.where((t) => byTable.containsKey(t.id)).toList()
+            ? tableList.where((t) => byTable.containsKey(t.id) || callsByTable.containsKey(t.id)).toList()
             : tableList.where((t) => t.areaId == areaId).toList();
         if (q.isNotEmpty) {
           visible = tableList.where((t) => foldForSearch(t.name).contains(q)).toList();
@@ -183,7 +226,11 @@ class _TablesGrid extends ConsumerWidget {
             itemCount: visible.length,
             itemBuilder: (context, index) {
               final table = visible[index];
-              return _TableCard(table: table, orders: byTable[table.id] ?? const []);
+              return _TableCard(
+                table: table,
+                orders: byTable[table.id] ?? const [],
+                calls: callsByTable[table.id] ?? const [],
+              );
             },
           ),
         );
@@ -193,10 +240,11 @@ class _TablesGrid extends ConsumerWidget {
 }
 
 class _TableCard extends StatelessWidget {
-  const _TableCard({required this.table, required this.orders});
+  const _TableCard({required this.table, required this.orders, required this.calls});
 
   final DiningTable table;
   final List<OrderSummary> orders;
+  final List<TableCall> calls;
 
   @override
   Widget build(BuildContext context) {
@@ -229,16 +277,33 @@ class _TableCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  table.name.toUpperCase(),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 24,
-                    fontWeight: FontWeight.w500,
-                    height: 1.1,
-                  ),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        table.name.toUpperCase(),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 24,
+                          fontWeight: FontWeight.w500,
+                          height: 1.1,
+                        ),
+                      ),
+                    ),
+                    for (final kind in {for (final c in calls) c.kind})
+                      GestureDetector(
+                        onTap: () => showCallsSheet(context, tableId: table.id),
+                        child: Container(
+                          margin: const EdgeInsets.only(left: 4),
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
+                          child: Icon(callIcon(kind), size: 18, color: callColor(kind)),
+                        ),
+                      ),
+                  ],
                 ),
                 if (notes.isNotEmpty) ...[
                   const SizedBox(height: AppSpacing.sm),

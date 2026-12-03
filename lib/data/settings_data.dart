@@ -138,6 +138,8 @@ class BusinessSettings {
     this.hidePrices = false,
     this.receiptLogoUrl,
     this.receiptFooter,
+    this.qrOrderingEnabled = false,
+    this.qrWaiterCallEnabled = false,
   });
 
   factory BusinessSettings.fromRow(DbRow? row) {
@@ -153,6 +155,8 @@ class BusinessSettings {
       hidePrices: row['hide_prices'] as bool? ?? false,
       receiptLogoUrl: row['receipt_logo_url'] as String?,
       receiptFooter: row['receipt_footer'] as String?,
+      qrOrderingEnabled: row['qr_ordering_enabled'] as bool? ?? false,
+      qrWaiterCallEnabled: row['qr_waiter_call_enabled'] as bool? ?? false,
     );
   }
 
@@ -166,6 +170,8 @@ class BusinessSettings {
   final bool hidePrices;
   final String? receiptLogoUrl;
   final String? receiptFooter;
+  final bool qrOrderingEnabled;
+  final bool qrWaiterCallEnabled;
 }
 
 final businessSettingsProvider = FutureProvider<BusinessSettings>((ref) async {

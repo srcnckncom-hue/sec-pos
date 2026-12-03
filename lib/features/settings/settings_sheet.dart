@@ -10,6 +10,7 @@ import '../management/qr_codes_screen.dart';
 import 'business_settings_screen.dart';
 import 'delete_account.dart';
 import 'printers_screen.dart';
+import 'qr_menu_settings_screen.dart';
 import '../management/customer_accounts_screen.dart';
 import '../management/menu_screen.dart';
 import '../management/payment_methods_screen.dart';
@@ -53,6 +54,7 @@ final List<_Item> _items = [
   _Item('Çalışanlar - Kullanıcılar', Icons.groups_rounded, (c, _) => _push(c, const StaffScreen())),
   _Item('Oturma Düzeni', Icons.grid_view_rounded, (c, _) => _push(c, const AreasTablesScreen())),
   _Item('Masa QR Kodları', Icons.qr_code_2_rounded, (c, _) => _push(c, const QrCodesScreen())),
+  _Item('QR Menü', Icons.phone_iphone_rounded, (c, _) => _push(c, const QrMenuSettingsScreen())),
   _Item('Cari Hesaplar', Icons.account_balance_wallet_rounded,
       (c, _) => _push(c, const CustomerAccountsScreen())),
   const _Item('Kampanyalar', Icons.sell_rounded),
