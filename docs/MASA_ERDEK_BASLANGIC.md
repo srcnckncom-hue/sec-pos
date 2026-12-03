@@ -196,5 +196,5 @@ Kafe ve restoranlar için **QR menü + garson çağırma + adisyon (masa, sipari
 ## 10n. Masaüstü: kurulum, tam ekran, sol menü; "Bölüm > Masa" (2026-12-03)
 - **Masa adı:** Açık masalar sekmesinde (ve aramada) kart "BAHÇE > MASA 4" biçiminde; bölüm sekmelerinde yalnız masa adı. QR sekmesi kartları, yeni istek bildirimi ve QR menü sayfası da "Bahçe > Masa 4".
 - **Kurulum sihirbazı:** Inno Setup (`installer/sec_pos.iss`), Türkçe, yönetici izni istemez (kullanıcının Program dosyalarına), masaüstü kısayolu varsayılan işaretli, Başlat menüsü kısayolu, kaldırma. "Windows derle" iki çıktı verir: **SEC-POS-Kurulum** (Setup .exe) ve **SEC-POS-Windows** (kurulumsuz zip). AppId sabit: yeni sürüm eskisinin üzerine kurulur. İmza yok → SmartScreen uyarısı (TODO: kod imzalama sertifikası).
-- **Tam ekran:** `window_manager` ile program tam ekran açılır; F11 aç/kapa; menüde "Tam ekran (F11)" ve "Programı kapat".
+- **Tam ekran:** Program tam ekran açılır (yerel Windows kodu, `tool/patch_windows.py` → `secpos/window` kanalı); F11 aç/kapa; menüde "Tam ekran (F11)" ve "Programı kapat".
 - **Sol menü:** ekran ≥1000 px (masaüstü, yatay tablet) ise menü solda sabit panel (280 px); dar ekranda eskisi gibi sol üstten açılan çekmece.
