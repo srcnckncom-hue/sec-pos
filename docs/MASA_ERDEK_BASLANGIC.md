@@ -174,3 +174,8 @@ Kafe ve restoranlar için **QR menü + garson çağırma + adisyon (masa, sipari
 - **QR sipariş doğrudan adisyona yazılmaz:** personel **Onayla** deyince `accept_qr_order` masanın adisyonuna ekler (QR fotoğrafıyla uzaktan sahte sipariş riski). Reddet de var.
 - **Uygulamada:** ana ekranda zil simgesi + sayı, yeni istekte üstte bildirim, masa kartında istek simgesi (garson kırmızı, hesap mor, sipariş yeşil); açık masalar sekmesinde isteği olan masalar da görünür. Realtime.
 - **Sonraki:** telefona bildirim (uygulama kapalıyken; FCM), menü dilleri.
+
+## 10k. QR menü renkleri (2026-12-03, kullanıcının örnek görseli)
+- Siyah-beyaz tasarım iptal. **Krem zemin #F4EDE3, kartlar #FBF7F1, toprak turuncusu vurgu #B3611F** (koyu #96501A), koyu kahve yazı #2F2A24, gri-kahve ikincil #7A6F63.
+- Ortada yuvarlak logo (Ayarlar > Yazıcılar > fiş logosu adresi; yoksa işletme baş harfleri), altında işletme ve masa adı; hap şeklinde arama; hap kategori sekmeleri (seçili turuncu dolu, kaydırınca kendiliğinden değişir); yuvarlak köşeli ürün fotoğrafları; turuncu yuvarlak + düğmesi.
+- Alt sabit çubuk: turuncu "Siparişi gör (adet) · toplam" + koyu "Garson" düğmesi. Tipografi aynı: başlık 13px/600, paragraf 12px/500.
