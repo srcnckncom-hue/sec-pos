@@ -8,6 +8,7 @@ import '../../core/widgets/dialogs.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
 import '../auth/session.dart';
+import 'qr_codes_screen.dart';
 
 /// Bölümler (Salon, Bahçe...) ve masalar: ekle, düzenle, sil.
 class AreasTablesScreen extends ConsumerWidget {
@@ -147,7 +148,18 @@ class AreasTablesScreen extends ConsumerWidget {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Bölümler ve masalar')),
+      appBar: AppBar(
+        title: const Text('Bölümler ve masalar'),
+        actions: [
+          IconButton(
+            tooltip: 'Masa QR kodları',
+            icon: const Icon(Icons.qr_code_2_rounded),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const QrCodesScreen()),
+            ),
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _addArea(context, ref, (areas.value?.length ?? 0) + 1),
         icon: const Icon(Icons.add),

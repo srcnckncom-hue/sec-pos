@@ -148,3 +148,12 @@ Kafe ve restoranlar için **QR menü + garson çağırma + adisyon (masa, sipari
 1. **Pilot işletme**: ilk 1–2 kafe/restoran; masa sayısı, mutfak/bar ayrı mı, fiş yazıcısı var mı?
 2. "SEC POS" adının App Store / Google Play'de ve marka olarak boşta olduğu kontrol edilecek.
 3. Tasarım: renk paleti ve font önerisi onayı (1. adımda sunuldu).
+
+## 10h. Masaüstü programı ve masa QR kodları (2026-12-03)
+
+- **Masaüstü programı ayrı bir kod değil:** aynı Flutter uygulaması Windows için de derlenir. Telefon, tablet ve bilgisayar aynı Supabase veritabanına bağlanır, Realtime ile anlık senkron çalışır (tam entegrasyon).
+- **Derleme:** GitHub Actions → "Windows derle" (windows-latest). Çıktı `SEC-POS-Windows-<sürüm>.zip`, 30 gün saklanır. İlk çalışmada `windows/` klasörü otomatik oluşturulup repoya yazılır; ayar `tool/patch_windows.py` (başlık "SEC POS", 1280x800).
+- **Masa QR:** her masada benzersiz `qr_token` (16 karakter). Adres `QR_BASE_URL/<token>`; varsayılan `https://secpos.app/m` — **TODO: alan adı ve QR menü web sayfası kararı.** QR'lar basılmadan önce alan adı kesinleşmeli; sonradan değişirse bütün QR'lar yeniden basılır.
+- **Yenileme:** `regenerate_table_qr` (yalnız owner). Eski QR geçersiz olur.
+- **İndirme:** Ayarlar → Masa QR Kodları (ya da Oturma Düzeni → QR simgesi). Masaüstünde tek masa PNG (1024 px), tüm masalar ya da bir bölüm PDF (A4). Telefonda görüntülenir, indirilmez.
+- **Sonraki:** QR menü web sayfası (müşteri menüyü görür, garson çağırır), Windows kurulum paketi (şimdilik zip), kod imzalama (SmartScreen uyarısı için).

@@ -319,5 +319,24 @@ select count(*) = 0 as yazici_izole from public.printers \gset
 \endif
 reset role;
 
+-- Masa QR kodu: her masada farklı; yalnız patron yeniler.
+select count(distinct qr_token) = count(*) and min(length(qr_token)) = 16 as qr_benzersiz from public.tables \gset
+\if :qr_benzersiz
+\else
+  \echo 'HATA: QR kodları'
+  select 1/0 as test_basarisiz;
+\endif
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+insert into public.areas (business_id, name) values (:'biz_b', 'Teras') returning id as b_area \gset
+insert into public.tables (business_id, area_id, name) values (:'biz_b', :'b_area', 'T1') returning id as b_t1, qr_token as eski_qr \gset
+select public.regenerate_table_qr(:'b_t1') <> :'eski_qr' as qr_yenilendi \gset
+\if :qr_yenilendi
+\else
+  \echo 'HATA: QR yenilenmedi'
+  select 1/0 as test_basarisiz;
+\endif
+reset role;
+
 select action, entity from public.audit_log order by id;
 \echo 'TÜM TESTLER GEÇTİ'

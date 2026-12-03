@@ -1,0 +1,68 @@
+# Windows masaüstü programını derler. Çıktı: "SEC-POS-Windows" adlı zip.
+# GitHub > Actions > "Windows derle" > Run workflow
+# İlk çalışmada windows/ klasörü yoksa oluşturur ve repoya yazar.
+name: Windows derle
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: windows klasörü (yoksa oluştur)
+        shell: bash
+        run: |
+          if [ ! -d windows ]; then
+            flutter create --org com.secpos --project-name sec_pos --platforms windows .
+            echo "NEW_WINDOWS=1" >> "$GITHUB_ENV"
+          fi
+          python tool/patch_windows.py
+
+      - name: Ortam dosyası
+        shell: bash
+        env:
+          ENV_JSON: ${{ secrets.ENV_JSON }}
+        run: |
+          mkdir -p env
+          printf '%s' "$ENV_JSON" > env/ci.json
+
+      - name: Derle
+        run: |
+          flutter pub get
+          flutter build windows --release --dart-define-from-file=env/ci.json
+
+      - name: Zip
+        shell: pwsh
+        run: |
+          $ver = (Select-String -Path pubspec.yaml -Pattern '^version:\s*(\S+)').Matches[0].Groups[1].Value -replace '\+','-'
+          Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath "SEC-POS-Windows-$ver.zip"
+          "ZIP_NAME=SEC-POS-Windows-$ver.zip" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SEC-POS-Windows
+          path: ${{ env.ZIP_NAME }}
+          retention-days: 30
+
+      - name: windows klasörünü repoya yaz (ilk sefer)
+        if: env.NEW_WINDOWS == '1'
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add windows
+          git commit -m "Windows platform klasörü (SEC POS)"
+          git pull --rebase
+          git push

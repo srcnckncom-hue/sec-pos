@@ -6,6 +6,7 @@ import '../../core/theme/app_spacing.dart';
 import '../../core/widgets/dialogs.dart';
 import '../auth/session.dart';
 import '../management/areas_tables_screen.dart';
+import '../management/qr_codes_screen.dart';
 import 'business_settings_screen.dart';
 import 'delete_account.dart';
 import 'printers_screen.dart';
@@ -51,6 +52,7 @@ final List<_Item> _items = [
   _Item('Ödeme Yöntemleri', Icons.credit_card_rounded, (c, _) => _push(c, const PaymentMethodsScreen())),
   _Item('Çalışanlar - Kullanıcılar', Icons.groups_rounded, (c, _) => _push(c, const StaffScreen())),
   _Item('Oturma Düzeni', Icons.grid_view_rounded, (c, _) => _push(c, const AreasTablesScreen())),
+  _Item('Masa QR Kodları', Icons.qr_code_2_rounded, (c, _) => _push(c, const QrCodesScreen())),
   _Item('Cari Hesaplar', Icons.account_balance_wallet_rounded,
       (c, _) => _push(c, const CustomerAccountsScreen())),
   const _Item('Kampanyalar', Icons.sell_rounded),

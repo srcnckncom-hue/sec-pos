@@ -127,6 +127,7 @@ class DiningTable {
     required this.name,
     required this.seats,
     required this.sortOrder,
+    this.qrToken = '',
   });
 
   factory DiningTable.fromRow(DbRow row) => DiningTable(
@@ -135,6 +136,7 @@ class DiningTable {
         name: _str(row['name']),
         seats: (row['seats'] as num?)?.toInt(),
         sortOrder: _int(row['sort_order']),
+        qrToken: _str(row['qr_token']),
       );
 
   final String id;
@@ -142,6 +144,9 @@ class DiningTable {
   final String name;
   final int? seats;
   final int sortOrder;
+
+  /// QR menü / garson çağır için masanın gizli kodu.
+  final String qrToken;
 }
 
 class MenuCategory {

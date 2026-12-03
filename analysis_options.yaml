@@ -6,6 +6,7 @@ analyzer:
     - supabase/**
     - android/**
     - ios/**
+    - windows/**
 
 linter:
   rules:

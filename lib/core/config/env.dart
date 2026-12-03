@@ -16,6 +16,14 @@ abstract final class Env {
     'SUPABASE_ANON_KEY',
   );
 
+  /// Masa QR kodlarının açtığı adresin başı; sonuna masa kodu eklenir.
+  /// TODO(alan adı): Kesin alan adı belirlenince ENV_JSON'a QR_BASE_URL yazılır.
+  /// Basılan QR'lar bu adrese bağlı olduğundan alan adı sonradan değişmemeli.
+  static const String qrBaseUrl = String.fromEnvironment(
+    'QR_BASE_URL',
+    defaultValue: 'https://secpos.app/m',
+  );
+
   static bool get isProduction => appEnv == 'prod';
 
   static bool get isConfigured =>
