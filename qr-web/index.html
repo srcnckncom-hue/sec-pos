@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#06B6D4">
 <meta name="robots" content="noindex">
 <title>Menü</title>
-<script src="/config.js"></script>
+<!--SECPOS_CONFIG-->
 <style>
   :root {
     --primary: #06B6D4; --deep: #0891B2; --bg: #F1F3F6; --ink: #1B1F26;
@@ -84,8 +84,8 @@
     app.innerHTML = '<div class="center"><b>' + esc(title) + '</b>' + esc(text) + '</div>';
   }
 
-  if (!cfg.supabaseUrl || !cfg.supabaseKey) return fail('Ayar eksik', 'config.js bulunamadı.');
-  if (!code) return fail('Menü bulunamadı', 'Lütfen masadaki QR kodunu yeniden okutun.');
+  if (!code) return fail('SEC POS QR Menü', 'Menüyü görmek için masadaki QR kodunu okutun.');
+  if (!cfg.supabaseUrl || !cfg.supabaseKey) return fail('Ayar eksik', 'Sayfa paketlenirken ayar eklenmemiş.');
 
   fetch(cfg.supabaseUrl + '/rest/v1/rpc/public_menu', {
     method: 'POST',

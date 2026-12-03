@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: config.js
+      - name: Ayarı sayfanın içine yaz
         env:
           ENV_JSON: ${{ secrets.ENV_JSON }}
         run: |
@@ -21,7 +21,16 @@ jobs:
           if [ -z "$url" ] || [ "$url" = "null" ] || [ -z "$key" ] || [ "$key" = "null" ]; then
             echo "ENV_JSON içinde SUPABASE_URL / SUPABASE_ANON_KEY yok"; exit 1
           fi
-          printf 'window.SECPOS_CONFIG = { supabaseUrl: "%s", supabaseKey: "%s" };\n' "$url" "$key" > qr-web/config.js
+          # Ayrı config.js yerine sayfanın içine: bazı hostingler "config" adlı dosyaları engelliyor.
+          line=$(printf '<script>window.SECPOS_CONFIG = { supabaseUrl: "%s", supabaseKey: "%s" };</script>' "$url" "$key")
+          python3 - "$line" <<'PY'
+          import sys, pathlib
+          p = pathlib.Path("qr-web/index.html")
+          s = p.read_text(encoding="utf-8")
+          assert "<!--SECPOS_CONFIG-->" in s
+          p.write_text(s.replace("<!--SECPOS_CONFIG-->", sys.argv[1]), encoding="utf-8")
+          PY
+          grep -c "SECPOS_CONFIG = {" qr-web/index.html
 
       - name: Zip
         run: |
