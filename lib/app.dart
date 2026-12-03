@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'core/config/env.dart';
+import 'core/platform/desktop.dart';
 import 'core/theme/app_spacing.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/auth_gate.dart';
@@ -16,6 +17,7 @@ class SecPosApp extends StatelessWidget {
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       themeMode: ThemeMode.light,
+      builder: (context, child) => DesktopShortcuts(child: child ?? const SizedBox.shrink()),
       home: Env.isConfigured ? const AuthGate() : const ConfigMissingScreen(),
     );
   }

@@ -330,3 +330,9 @@ class OrderSummary {
   /// QR menüden gelen (iptal edilmemiş) ürün adedi.
   final int qrItemCount;
 }
+
+/// Masanın bölümüyle birlikte adı: "Bahçe > Masa 4" (bölüm bilinmiyorsa yalnız masa).
+String tableLabel(DiningTable table, Map<String, String> areaNames) {
+  final area = areaNames[table.areaId];
+  return area == null || area.isEmpty ? table.name : '$area > ${table.name}';
+}

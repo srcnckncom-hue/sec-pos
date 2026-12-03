@@ -52,7 +52,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         onInsert: (tableId, kind) {
           if (!mounted) return;
           final tables = ref.read(tablesProvider).value ?? const <DiningTable>[];
-          final name = tables.where((t) => t.id == tableId).map((t) => t.name).firstOrNull ?? 'Bir masa';
+          final areaNames = {for (final a in ref.read(areasProvider).value ?? const <Area>[]) a.id: a.name};
+          final name = tables.where((t) => t.id == tableId).map((t) => tableLabel(t, areaNames)).firstOrNull ?? 'Bir masa';
           showMessage(context, '$name: ${kind.label.toLowerCase()}');
         },
         onChange: () {
@@ -85,15 +86,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final businessName = session?.businessName ?? 'SEC POS';
     final callCount = ref.watch(openCallsProvider).value?.length ?? 0;
 
-    return Scaffold(
-      key: _scaffoldKey,
-      drawer: const AppDrawer(),
-      body: SafeArea(
+    final side = useSideMenu(context);
+    final content = SafeArea(
         child: Column(
           children: [
             BrandTopBar(
               badge: businessName.isEmpty ? 'S' : businessName[0].toUpperCase(),
-              onMenu: () => _scaffoldKey.currentState?.openDrawer(),
+              onMenu: side ? null : () => _scaffoldKey.currentState?.openDrawer(),
               search: _search,
               onSearchChanged: () => setState(() {}),
               trailing: Row(
@@ -159,7 +158,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
           ],
         ),
-      ),
+      );
+    return Scaffold(
+      key: _scaffoldKey,
+      drawer: side ? null : const AppDrawer(),
+      body: side
+          ? Row(
+              children: [
+                const SizedBox(width: 280, child: AppMenu(permanent: true)),
+                const VerticalDivider(width: 1),
+                Expanded(child: content),
+              ],
+            )
+          : content,
     );
   }
 }
@@ -177,6 +188,7 @@ class _TablesGrid extends ConsumerWidget {
     final tables = ref.watch(tablesProvider);
     final orders = ref.watch(openOrdersProvider);
     final calls = ref.watch(openCallsProvider).value ?? const <TableCall>[];
+    final areaNames = {for (final a in ref.watch(areasProvider).value ?? const <Area>[]) a.id: a.name};
 
     return AsyncView<List<DiningTable>>(
       value: tables,
@@ -241,6 +253,8 @@ class _TablesGrid extends ConsumerWidget {
                 table: table,
                 orders: byTable[table.id] ?? const [],
                 calls: callsByTable[table.id] ?? const [],
+                // Açık masalar sekmesinde (ve aramada) bölüm adı da yazılır: "Bahçe > Masa 4".
+                areaName: areaId == null || q.isNotEmpty ? areaNames[table.areaId] : null,
               );
             },
           ),
@@ -251,11 +265,12 @@ class _TablesGrid extends ConsumerWidget {
 }
 
 class _TableCard extends StatelessWidget {
-  const _TableCard({required this.table, required this.orders, required this.calls});
+  const _TableCard({required this.table, required this.orders, required this.calls, this.areaName});
 
   final DiningTable table;
   final List<OrderSummary> orders;
   final List<TableCall> calls;
+  final String? areaName;
 
   @override
   Widget build(BuildContext context) {
@@ -293,8 +308,21 @@ class _TableCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
-                      child: Text(
-                        table.name.toUpperCase(),
+                      child: Text.rich(
+                        TextSpan(
+                          children: [
+                            if (areaName != null && areaName!.isNotEmpty)
+                              TextSpan(
+                                text: '${areaName!.toUpperCase()} > ',
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.white.withValues(alpha: 0.75),
+                                ),
+                              ),
+                            TextSpan(text: table.name.toUpperCase()),
+                          ],
+                        ),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(

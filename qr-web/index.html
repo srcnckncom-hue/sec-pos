@@ -274,7 +274,7 @@
         '<div class="top"><div class="logo">' + (b.logo_url ? '<img src="' + esc(b.logo_url) + '" alt="">' : esc(initials)) + '</div>' +
         '<span class="brand">' + esc(b.name) + '</span></div>' +
         '<div class="copy"><h1 class="display">' + display + '</h1>' +
-        (t ? '<p class="table">' + esc(t.name) + (t.area ? ' · ' + esc(t.area) : '') + '</p>' : '') +
+        (t ? '<p class="table">' + (t.area ? esc(t.area) + ' &gt; ' : '') + esc(t.name) + '</p>' : '') +
         '<div class="ctas"><button class="cta" data-go="first">Menüyü gör ' + ICON.arrow + '</button>' +
         (hasInfo ? '<button class="cta ghost" data-info>' + (info.wifi_name ? ICON.wifi + 'Wi-Fi' : ICON.info + 'Bilgi') + '</button>' : '') +
         '</div></div>' +
@@ -289,7 +289,7 @@
       '</div>' +
       '<div id="list"></div>' +
       '<footer>' + waveUp + '<div class="in">' +
-        '<div><h4>' + esc(b.name) + '</h4>' + (t ? '<p>' + esc(t.name) + (t.area ? ' · ' + esc(t.area) : '') + '</p>' : '') +
+        '<div><h4>' + esc(b.name) + '</h4>' + (t ? '<p>' + (t.area ? esc(t.area) + ' &gt; ' : '') + esc(t.name) + '</p>' : '') +
           (hasInfo ? '<p><a href="#" data-info>Wi-Fi ve iletişim</a></p>' : '') + '</div>' +
         '<div><h4>İletişim</h4>' +
           (info.phone ? '<p><a href="tel:' + esc(info.phone.replace(/[^0-9+]/g, '')) + '">' + esc(info.phone) + '</a></p>' : '') +

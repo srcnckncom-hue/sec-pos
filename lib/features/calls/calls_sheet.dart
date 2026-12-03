@@ -85,7 +85,10 @@ class _QrRequestsListState extends ConsumerState<QrRequestsList> {
     final calls = (ref.watch(openCallsProvider).value ?? const <TableCall>[])
         .where((c) => widget.tableId == null || c.tableId == widget.tableId)
         .toList();
-    final tables = {for (final t in ref.watch(tablesProvider).value ?? const <DiningTable>[]) t.id: t.name};
+    final areaNames = {for (final a in ref.watch(areasProvider).value ?? const <Area>[]) a.id: a.name};
+    final tables = {
+      for (final t in ref.watch(tablesProvider).value ?? const <DiningTable>[]) t.id: tableLabel(t, areaNames),
+    };
 
     if (calls.isEmpty) {
       return ListView(
@@ -192,7 +195,7 @@ class CallCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(tableName.toUpperCase(), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                    Text(tableName, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                     Text('${call.kind.label} · ${minutes < 1 ? 'şimdi' : '$minutes dk önce'}',
                         style: const TextStyle(color: AppColors.muted, fontSize: 13)),
                   ],

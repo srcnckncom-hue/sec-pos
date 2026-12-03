@@ -1,4 +1,6 @@
-# Windows masaüstü programını derler. Çıktı: "SEC-POS-Windows" adlı zip.
+# Windows masaüstü programını derler. Çıktılar:
+#   SEC-POS-Kurulum  → kurulum sihirbazı (İleri > İleri > Kur; masaüstüne kısayol)
+#   SEC-POS-Windows  → kurulumsuz (zip'i aç, sec_pos.exe'yi çalıştır)
 # GitHub > Actions > "Windows derle" > Run workflow
 # İlk çalışmada windows/ klasörü yoksa oluşturur ve repoya yazar.
 name: Windows derle
@@ -59,6 +61,24 @@ jobs:
           $ver = (Select-String -Path pubspec.yaml -Pattern '^version:\s*(\S+)').Matches[0].Groups[1].Value -replace '\+','-'
           Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath "SEC-POS-Windows-$ver.zip"
           "ZIP_NAME=SEC-POS-Windows-$ver.zip" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Kurulum sihirbazı (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup --no-progress -y
+          }
+          $ver = (Select-String -Path pubspec.yaml -Pattern '^version:\s*(\S+)').Matches[0].Groups[1].Value -replace '\+','-'
+          & $iscc "/DAppVersion=$ver" installer\sec_pos.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem build\installer
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SEC-POS-Kurulum
+          path: build/installer/*.exe
+          retention-days: 30
 
       - uses: actions/upload-artifact@v4
         with:
