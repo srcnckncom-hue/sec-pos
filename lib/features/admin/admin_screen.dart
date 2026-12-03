@@ -6,6 +6,7 @@ import '../../core/text/normalize.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/widgets/async_view.dart';
 import '../../core/widgets/dialogs.dart';
+import '../auth/session.dart';
 
 /// SEC POS admin paneli: işletme ekle, patron şifresi ver, askıya al.
 /// Yalnız platform_admins tablosundaki kullanıcılara görünür; tüm işlemler
@@ -54,6 +55,7 @@ Future<Map<String, dynamic>> _call(Map<String, dynamic> body) async {
 }
 
 final adminBusinessesProvider = FutureProvider<List<AdminBusiness>>((ref) async {
+  await ref.watch(authUserIdProvider.future);
   final data = await _call({'action': 'list'});
   final list = data['businesses'] as List<dynamic>? ?? const [];
   return [for (final b in list) AdminBusiness.fromJson(b as Map<String, dynamic>)];

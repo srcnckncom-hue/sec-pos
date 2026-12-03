@@ -1,14 +1,17 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/supabase/supabase.dart';
+import 'scope.dart';
 import 'order_models.dart';
 
 /// Masadaki açık adisyonlar (A/B ayrılmışsa birden çok) ve kalemleri.
 final tableOrdersProvider =
     FutureProvider.family<List<TableOrder>, String>((ref, tableId) async {
+  final businessId = await currentBusinessId(ref);
   final orderRows = await supabase
       .from('order_summaries')
       .select('id, label, note, total_kurus, paid_kurus, remaining_kurus, opened_at')
+      .eq('business_id', businessId)
       .eq('table_id', tableId)
       .eq('status', 'open')
       .order('opened_at');
@@ -18,6 +21,7 @@ final tableOrdersProvider =
   final lineRows = await supabase
       .from('order_item_lines')
       .select()
+      .eq('business_id', businessId)
       .inFilter('order_id', ids)
       .order('created_at');
   final lines = lineRows.map(OrderLine.fromRow).toList();

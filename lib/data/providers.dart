@@ -1,15 +1,18 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/supabase/supabase.dart';
+import 'scope.dart';
 import 'models.dart';
 
 // Okuma sağlayıcıları. Yazma işlemlerinden sonra ilgili sağlayıcı
 // ref.invalidate(...) ile yenilenir. RLS her sorguyu işletmeye kısıtlar.
 
 final areasProvider = FutureProvider<List<Area>>((ref) async {
+  final businessId = await currentBusinessId(ref);
   final rows = await supabase
       .from('areas')
       .select()
+      .eq('business_id', businessId)
       .eq('active', true)
       .order('sort_order')
       .order('created_at');
@@ -17,9 +20,11 @@ final areasProvider = FutureProvider<List<Area>>((ref) async {
 });
 
 final tablesProvider = FutureProvider<List<DiningTable>>((ref) async {
+  final businessId = await currentBusinessId(ref);
   final rows = await supabase
       .from('tables')
       .select()
+      .eq('business_id', businessId)
       .eq('active', true)
       .order('sort_order')
       .order('created_at');
@@ -27,9 +32,11 @@ final tablesProvider = FutureProvider<List<DiningTable>>((ref) async {
 });
 
 final menuCategoriesProvider = FutureProvider<List<MenuCategory>>((ref) async {
+  final businessId = await currentBusinessId(ref);
   final rows = await supabase
       .from('menu_categories')
       .select()
+      .eq('business_id', businessId)
       .eq('active', true)
       .order('sort_order')
       .order('created_at');
@@ -37,9 +44,11 @@ final menuCategoriesProvider = FutureProvider<List<MenuCategory>>((ref) async {
 });
 
 final menuItemsProvider = FutureProvider<List<MenuItem>>((ref) async {
+  final businessId = await currentBusinessId(ref);
   final rows = await supabase
       .from('menu_items')
       .select()
+      .eq('business_id', businessId)
       .eq('active', true)
       .order('sort_order')
       .order('name');
@@ -47,9 +56,11 @@ final menuItemsProvider = FutureProvider<List<MenuItem>>((ref) async {
 });
 
 final paymentMethodsProvider = FutureProvider<List<PaymentMethod>>((ref) async {
+  final businessId = await currentBusinessId(ref);
   final rows = await supabase
       .from('payment_methods')
       .select()
+      .eq('business_id', businessId)
       .eq('active', true)
       .order('sort_order')
       .order('created_at');
@@ -57,18 +68,22 @@ final paymentMethodsProvider = FutureProvider<List<PaymentMethod>>((ref) async {
 });
 
 final staffMembersProvider = FutureProvider<List<StaffMember>>((ref) async {
+  final businessId = await currentBusinessId(ref);
   final rows = await supabase
       .from('staff')
       .select('id, username, full_name, role')
+      .eq('business_id', businessId)
       .eq('active', true)
       .order('full_name');
   return rows.map(StaffMember.fromRow).toList();
 });
 
 final customerAccountsProvider = FutureProvider<List<CustomerAccount>>((ref) async {
+  final businessId = await currentBusinessId(ref);
   final rows = await supabase
       .from('account_balances')
       .select()
+      .eq('business_id', businessId)
       .eq('active', true)
       .order('name');
   return rows.map(CustomerAccount.fromRow).toList();
@@ -76,9 +91,11 @@ final customerAccountsProvider = FutureProvider<List<CustomerAccount>>((ref) asy
 
 final accountEntriesProvider =
     FutureProvider.family<List<AccountEntry>, String>((ref, accountId) async {
+  final businessId = await currentBusinessId(ref);
   final rows = await supabase
       .from('account_entries')
       .select('id, amount_kurus, note, created_at')
+      .eq('business_id', businessId)
       .eq('account_id', accountId)
       .order('created_at', ascending: false)
       .limit(100);
@@ -86,9 +103,11 @@ final accountEntriesProvider =
 });
 
 final openOrdersProvider = FutureProvider<List<OrderSummary>>((ref) async {
+  final businessId = await currentBusinessId(ref);
   final rows = await supabase
       .from('order_summaries')
       .select('id, table_id, label, note, total_kurus, remaining_kurus, item_count, opened_at')
+      .eq('business_id', businessId)
       .eq('status', 'open')
       .order('opened_at');
   return rows.map(OrderSummary.fromRow).toList();

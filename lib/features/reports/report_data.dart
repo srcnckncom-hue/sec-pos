@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/supabase/supabase.dart';
+import '../../data/scope.dart';
 
 int _int(Object? v) => (v as num?)?.toInt() ?? 0;
 String _str(Object? v) => v as String? ?? '';
@@ -113,6 +114,9 @@ typedef ReportRange = ({DateTime from, DateTime to});
 /// [range.to] hariç (yarı açık aralık). Saatler cihaz saatine göre
 /// (işletme Türkiye'de).
 final reportProvider = FutureProvider.family<ReportData, ReportRange>((ref, range) async {
+  // İşletme değişince rapor önbelleği de yenilenir (sunucu zaten yalnız
+  // giriş yapan işletmenin verisini döner).
+  await currentBusinessId(ref);
   final result = await supabase.rpc('business_report', params: {
     'p_from': range.from.toUtc().toIso8601String(),
     'p_to': range.to.toUtc().toIso8601String(),
