@@ -122,11 +122,15 @@ class TableOrder {
 
 /// Ürün seçerken sepetteki satır.
 class CartLine {
-  CartLine({required this.item, this.quantity = 1, this.note});
+  CartLine({required this.item, this.quantity = 1, this.note, this.extraKurus = 0});
 
   final MenuItem item;
   int quantity;
   String? note;
 
-  int get totalKurus => item.priceKurus * quantity;
+  /// Siparişe özel ekstra ücret (birim başına; ör. ekstra peynir).
+  int extraKurus;
+
+  int get unitKurus => item.priceKurus + extraKurus;
+  int get totalKurus => unitKurus * quantity;
 }

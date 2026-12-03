@@ -49,6 +49,7 @@ Future<void> addOrderItems(String orderId, List<CartLine> cart) async {
           'menu_item_id': line.item.id,
           'quantity': line.quantity,
           if (line.note != null && line.note!.isNotEmpty) 'note': line.note,
+          if (line.extraKurus > 0) 'extra_kurus': line.extraKurus,
         },
     ],
   });

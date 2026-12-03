@@ -483,5 +483,18 @@ reset role;
   select 1/0 as test_basarisiz;
 \endif
 
+-- Ekstra ücret birim fiyata eklenir.
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+select public.add_order_items(:'qr_order_id', jsonb_build_array(jsonb_build_object('menu_item_id', :'b_cay', 'quantity', 2, 'extra_kurus', 500)));
+select unit_price_kurus = 3000 and extra_kurus = 500 as ekstra_ok from public.order_items
+ where order_id = :'qr_order_id' and extra_kurus = 500 \gset
+reset role;
+\if :ekstra_ok
+\else
+  \echo 'HATA: ekstra ücret'
+  select 1/0 as test_basarisiz;
+\endif
+
 select action, entity from public.audit_log order by id;
 \echo 'TÜM TESTLER GEÇTİ'

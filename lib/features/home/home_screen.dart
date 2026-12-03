@@ -35,6 +35,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   OrderChangesSubscription? _subscription;
   TableCallsSubscription? _calls;
 
+  /// Geniş ekranda soldaki sabit menü açık mı (menü düğmesiyle kapatılır).
+  bool _sideOpen = true;
+
   @override
   void initState() {
     super.initState();
@@ -92,7 +95,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           children: [
             BrandTopBar(
               badge: businessName.isEmpty ? 'S' : businessName[0].toUpperCase(),
-              onMenu: side ? null : () => _scaffoldKey.currentState?.openDrawer(),
+              onMenu: side
+                  ? () => setState(() => _sideOpen = !_sideOpen)
+                  : () => _scaffoldKey.currentState?.openDrawer(),
               search: _search,
               onSearchChanged: () => setState(() {}),
               trailing: Row(
@@ -165,8 +170,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       body: side
           ? Row(
               children: [
-                const SizedBox(width: 280, child: AppMenu(permanent: true)),
-                const VerticalDivider(width: 1),
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  curve: Curves.easeOut,
+                  width: _sideOpen ? 280 : 0,
+                  child: ClipRect(
+                    child: OverflowBox(
+                      alignment: Alignment.centerLeft,
+                      minWidth: 280,
+                      maxWidth: 280,
+                      child: const AppMenu(permanent: true),
+                    ),
+                  ),
+                ),
+                if (_sideOpen) const VerticalDivider(width: 1),
                 Expanded(child: content),
               ],
             )

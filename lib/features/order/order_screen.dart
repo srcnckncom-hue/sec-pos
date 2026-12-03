@@ -20,6 +20,7 @@ import 'item_select_sheet.dart';
 import 'payment_sheet.dart';
 import '../../core/widgets/stock_badge.dart';
 import '../../core/widgets/qr_source_chip.dart';
+import 'cart_edit_sheet.dart';
 
 const _favorites = '__favoriler__';
 
@@ -43,6 +44,9 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
   final List<String> _path = [];
   String? _selectedOrderId;
   bool _busy = false;
+
+  /// Adisyonda işaretlenen kalemler (toplu ödeme / silme).
+  final Set<String> _checked = {};
   OrderChangesSubscription? _subscription;
 
   String get _tableId => widget.table.id;
@@ -108,15 +112,59 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
     });
   }
 
-  Future<void> _cartNote(CartLine line) async {
-    final note = await nameDialog(
+  Future<void> _editCart(CartLine line) async {
+    final saved = await showCartLineEditor(context, line);
+    if (saved && mounted) setState(() {});
+  }
+
+  Future<void> _cartQuantity(CartLine line) async {
+    final value = await showQuantityPad(context, title: line.item.name, initial: line.quantity);
+    if (value != null && mounted) setState(() => line.quantity = value);
+  }
+
+  // ------------------------------------------------- işaretli kalemler
+
+  void _toggleCheck(OrderLine line) => setState(() {
+        if (!_checked.remove(line.id)) _checked.add(line.id);
+      });
+
+  /// İşaretli kalemlerin ödenmemiş adetleri.
+  Map<String, int> _checkedItems(TableOrder order) => {
+        for (final l in order.lines)
+          if (_checked.contains(l.id) && l.unpaidQuantity > 0) l.id: l.unpaidQuantity,
+      };
+
+  Future<void> _payChecked(TableOrder order) async {
+    final items = _checkedItems(order);
+    if (items.isEmpty) return;
+    final amount = order.lines.fold<int>(0, (sum, l) => sum + l.amountFor(items[l.id] ?? 0));
+    final request = await showPaymentSheet(
       context,
-      title: '${line.item.name} notu',
-      label: 'ör. Az şekerli, buzsuz',
-      initial: line.note ?? '',
+      remainingKurus: order.remainingKurus,
+      fixedAmountKurus: amount,
+      title: 'Seçili ${items.length} kalemin hesabı',
+    );
+    if (request == null || !mounted) return;
+    await _submitPayment(order, request, items: items);
+    if (mounted) setState(_checked.clear);
+  }
+
+  Future<void> _cancelChecked(TableOrder order) async {
+    final items = _checkedItems(order);
+    if (items.isEmpty) return;
+    final reason = await nameDialog(
+      context,
+      title: 'Seçili ${items.length} kalem iptal edilsin mi?',
+      label: 'İptal sebebi (ör. Yanlış sipariş)',
       allowEmpty: true,
     );
-    if (note != null && mounted) setState(() => line.note = note);
+    if (reason == null || !mounted) return;
+    final ok = await _run(() async {
+      for (final entry in items.entries) {
+        await cancelOrderItem(entry.key, entry.value, reason);
+      }
+    }, success: '${items.length} kalem iptal edildi');
+    if (ok && mounted) setState(_checked.clear);
   }
 
   Future<void> _sendCart(TableOrder? order) async {
@@ -449,9 +497,18 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
       cartTotal: _cartTotal,
       session: session,
       busy: _busy,
-      onSelectOrder: (id) => setState(() => _selectedOrderId = id),
+      onSelectOrder: (id) => setState(() {
+        _selectedOrderId = id;
+        _checked.clear();
+      }),
       onCartChange: _changeCart,
-      onCartNote: _cartNote,
+      onCartEdit: _editCart,
+      onCartQuantity: _cartQuantity,
+      checked: _checked,
+      onToggleCheck: _toggleCheck,
+      onClearChecked: () => setState(_checked.clear),
+      onPayChecked: order == null || !session.canTakePayment ? null : () => _payChecked(order),
+      onCancelChecked: order == null || !session.canTakePayment ? null : () => _cancelChecked(order),
       onLineTap: (line) => _lineActions(line, session),
       onSend: () => _sendCart(order),
       onCloseBill: order == null ? null : () => _closeBill(order),
@@ -847,7 +904,13 @@ class _OrderPanel extends StatelessWidget {
     required this.busy,
     required this.onSelectOrder,
     required this.onCartChange,
-    required this.onCartNote,
+    required this.onCartEdit,
+    required this.onCartQuantity,
+    required this.checked,
+    required this.onToggleCheck,
+    required this.onClearChecked,
+    required this.onPayChecked,
+    required this.onCancelChecked,
     required this.onLineTap,
     required this.onSend,
     required this.onCloseBill,
@@ -869,7 +932,13 @@ class _OrderPanel extends StatelessWidget {
   final bool busy;
   final ValueChanged<String> onSelectOrder;
   final void Function(CartLine line, int delta) onCartChange;
-  final ValueChanged<CartLine> onCartNote;
+  final ValueChanged<CartLine> onCartEdit;
+  final ValueChanged<CartLine> onCartQuantity;
+  final Set<String> checked;
+  final ValueChanged<OrderLine> onToggleCheck;
+  final VoidCallback onClearChecked;
+  final VoidCallback? onPayChecked;
+  final VoidCallback? onCancelChecked;
   final ValueChanged<OrderLine> onLineTap;
   final VoidCallback onSend;
   final VoidCallback? onCloseBill;
@@ -917,8 +986,21 @@ class _OrderPanel extends StatelessWidget {
       list = ListView(
         padding: EdgeInsets.zero,
         children: [
-          for (final line in cart) _CartTile(line: line, onChange: onCartChange, onNote: onCartNote),
-          for (final line in active) _LineTile(line: line, onTap: () => onLineTap(line)),
+          if (cart.isNotEmpty)
+            _CartBox(
+              count: cartCount,
+              children: [
+                for (final line in cart)
+                  _CartTile(line: line, onChange: onCartChange, onEdit: onCartEdit, onQuantity: onCartQuantity),
+              ],
+            ),
+          for (final line in active)
+            _LineTile(
+              line: line,
+              onTap: () => onLineTap(line),
+              checked: checked.contains(line.id),
+              onCheck: line.unpaidQuantity > 0 ? () => onToggleCheck(line) : null,
+            ),
           for (final line in cancelled) _LineTile(line: line, onTap: null),
         ],
       );
@@ -943,6 +1025,8 @@ class _OrderPanel extends StatelessWidget {
       mainAction = canPay ? onCloseBill : null;
     }
     VoidCallback? guard(VoidCallback? action) => busy ? null : action;
+    final checkedLines = active.where((l) => checked.contains(l.id) && l.unpaidQuantity > 0).toList();
+    final checkedAmount = checkedLines.fold<int>(0, (sum, l) => sum + l.amountFor(l.unpaidQuantity));
 
     return Container(
       decoration: BoxDecoration(
@@ -991,6 +1075,14 @@ class _OrderPanel extends StatelessWidget {
                 style: theme.textTheme.bodySmall,
                 textAlign: TextAlign.end,
               ),
+            ),
+          if (checkedLines.isNotEmpty)
+            _CheckedBar(
+              count: checkedLines.length,
+              amountKurus: checkedAmount,
+              onPay: guard(onPayChecked),
+              onCancel: guard(onCancelChecked),
+              onClear: onClearChecked,
             ),
           Padding(
             padding: const EdgeInsets.all(AppSpacing.sm),
@@ -1125,53 +1217,204 @@ class _ActionButton extends StatelessWidget {
   }
 }
 
-class _CartTile extends StatelessWidget {
-  const _CartTile({required this.line, required this.onChange, required this.onNote});
+/// Gönderilmemiş ürünler kutusu ("Sepet").
+class _CartBox extends StatelessWidget {
+  const _CartBox({required this.count, required this.children});
 
-  final CartLine line;
-  final void Function(CartLine line, int delta) onChange;
-  final ValueChanged<CartLine> onNote;
+  final int count;
+  final List<Widget> children;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Container(
-      color: theme.colorScheme.primaryContainer.withValues(alpha: 0.45),
-      padding: const EdgeInsets.only(left: AppSpacing.md),
+      margin: const EdgeInsets.fromLTRB(AppSpacing.sm, AppSpacing.sm, AppSpacing.sm, AppSpacing.xs),
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
+            child: Row(
+              children: [
+                const Icon(Icons.shopping_basket_outlined, size: 22),
+                const SizedBox(width: 8),
+                const Expanded(child: Text('Sepet', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+                  decoration: BoxDecoration(color: const Color(0xFFF1F2F5), borderRadius: BorderRadius.circular(999)),
+                  child: Text('$count', style: const TextStyle(fontWeight: FontWeight.w700)),
+                ),
+              ],
+            ),
+          ),
+          ...children,
+        ],
+      ),
+    );
+  }
+}
+
+class _CartTile extends StatelessWidget {
+  const _CartTile({required this.line, required this.onChange, required this.onEdit, required this.onQuantity});
+
+  final CartLine line;
+  final void Function(CartLine line, int delta) onChange;
+  final ValueChanged<CartLine> onEdit;
+  final ValueChanged<CartLine> onQuantity;
+
+  @override
+  Widget build(BuildContext context) {
+    final extras = [
+      '${formatKurus(line.unitKurus)} / Adet',
+      if (line.extraKurus > 0) '+${formatKurus(line.extraKurus)} ekstra',
+      if (line.note != null && line.note!.isNotEmpty) 'Not: ${line.note}',
+    ];
+    return Container(
+      margin: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.fromLTRB(10, 6, 4, 6),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border),
+      ),
       child: Row(
         children: [
           Expanded(
             child: InkWell(
-              onTap: () => onNote(line),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(line.item.name, style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
-                    Text(
-                      [
-                        'Gönderilmedi',
-                        formatKurus(line.totalKurus),
-                        if (line.note != null && line.note!.isNotEmpty) 'Not: ${line.note}',
-                      ].join(' · '),
-                      style: theme.textTheme.bodySmall,
-                    ),
-                  ],
-                ),
+              onTap: () => onEdit(line),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(line.item.name.toUpperCase(),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15, height: 1.15)),
+                  Text(extras.join(' · '),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+                ],
               ),
             ),
           ),
-          IconButton(
-            visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.remove_circle_outline),
-            onPressed: () => onChange(line, -1),
+          Container(
+            decoration: BoxDecoration(color: const Color(0xFFF1F2F5), borderRadius: BorderRadius.circular(12)),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _QtyButton(icon: Icons.remove_rounded, onTap: () => onChange(line, -1)),
+                InkWell(
+                  onTap: () => onQuantity(line),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    child: Text('${line.quantity}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                  ),
+                ),
+                _QtyButton(icon: Icons.add_rounded, onTap: () => onChange(line, 1), filled: true),
+              ],
+            ),
           ),
-          Text('${line.quantity}', style: theme.textTheme.titleMedium),
+          SizedBox(
+            width: 86,
+            child: Text(
+              formatKurus(line.totalKurus),
+              textAlign: TextAlign.end,
+              style: const TextStyle(color: AppColors.primaryDeep, fontWeight: FontWeight.w800, fontSize: 15),
+            ),
+          ),
           IconButton(
+            tooltip: 'Düzenle',
             visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.add_circle_outline),
-            onPressed: () => onChange(line, 1),
+            icon: const Icon(Icons.edit_note_rounded, color: AppColors.muted),
+            onPressed: () => onEdit(line),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _QtyButton extends StatelessWidget {
+  const _QtyButton({required this.icon, required this.onTap, this.filled = false});
+
+  final IconData icon;
+  final VoidCallback onTap;
+  final bool filled;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.all(3),
+      child: Material(
+        color: filled ? Colors.white : Colors.transparent,
+        borderRadius: BorderRadius.circular(10),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: onTap,
+          child: SizedBox(
+            width: 34,
+            height: 34,
+            child: Icon(icon, size: 20, color: filled ? AppColors.primaryDeep : AppColors.ink),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// İşaretli kalemler için alt çubuk: hesap al / sil / temizle.
+class _CheckedBar extends StatelessWidget {
+  const _CheckedBar({
+    required this.count,
+    required this.amountKurus,
+    required this.onPay,
+    required this.onCancel,
+    required this.onClear,
+  });
+
+  final int count;
+  final int amountKurus;
+  final VoidCallback? onPay;
+  final VoidCallback? onCancel;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(AppSpacing.sm, AppSpacing.xs, AppSpacing.sm, 0),
+      padding: const EdgeInsets.fromLTRB(AppSpacing.md, 6, 6, 6),
+      decoration: BoxDecoration(
+        color: AppColors.primary.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.4)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text('$count kalem seçili · ${formatKurus(amountKurus)}',
+                style: const TextStyle(fontWeight: FontWeight.w700)),
+          ),
+          IconButton(tooltip: 'Seçimi temizle', onPressed: onClear, icon: const Icon(Icons.close_rounded)),
+          const SizedBox(width: 4),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.red,
+              side: BorderSide(color: AppColors.red.withValues(alpha: 0.4)),
+            ),
+            onPressed: onCancel,
+            icon: const Icon(Icons.delete_outline_rounded),
+            label: const Text('Sil'),
+          ),
+          const SizedBox(width: 6),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.green),
+            onPressed: onPay,
+            icon: const Icon(Icons.payments_outlined),
+            label: const Text('Hesap al'),
           ),
         ],
       ),
@@ -1180,10 +1423,14 @@ class _CartTile extends StatelessWidget {
 }
 
 class _LineTile extends StatelessWidget {
-  const _LineTile({required this.line, required this.onTap});
+  const _LineTile({required this.line, required this.onTap, this.checked = false, this.onCheck});
 
   final OrderLine line;
   final VoidCallback? onTap;
+  final bool checked;
+
+  /// Null ise seçilemez (iptal ya da tamamen ödenmiş).
+  final VoidCallback? onCheck;
 
   @override
   Widget build(BuildContext context) {
@@ -1204,10 +1451,20 @@ class _LineTile extends StatelessWidget {
 
     return InkWell(
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 6),
+      child: Container(
+        color: checked ? AppColors.primary.withValues(alpha: 0.08) : null,
+        padding: const EdgeInsets.fromLTRB(2, 2, AppSpacing.md, 2),
         child: Row(
           children: [
+            SizedBox(
+              width: 40,
+              child: onCheck == null && cancelled
+                  ? null
+                  : Checkbox(
+                      value: checked,
+                      onChanged: onCheck == null ? null : (_) => onCheck!(),
+                    ),
+            ),
             SizedBox(
               width: 34,
               child: Text('${line.quantity}×', style: theme.textTheme.titleSmall?.merge(strike)),

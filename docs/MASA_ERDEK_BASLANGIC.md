@@ -198,3 +198,10 @@ Kafe ve restoranlar için **QR menü + garson çağırma + adisyon (masa, sipari
 - **Kurulum sihirbazı:** Inno Setup (`installer/sec_pos.iss`), Türkçe, yönetici izni istemez (kullanıcının Program dosyalarına), masaüstü kısayolu varsayılan işaretli, Başlat menüsü kısayolu, kaldırma. "Windows derle" iki çıktı verir: **SEC-POS-Kurulum** (Setup .exe) ve **SEC-POS-Windows** (kurulumsuz zip). AppId sabit: yeni sürüm eskisinin üzerine kurulur. İmza yok → SmartScreen uyarısı (TODO: kod imzalama sertifikası).
 - **Tam ekran:** Program tam ekran açılır (yerel Windows kodu, `tool/patch_windows.py` → `secpos/window` kanalı); F11 aç/kapa; menüde "Tam ekran (F11)" ve "Programı kapat".
 - **Sol menü:** ekran ≥1000 px (masaüstü, yatay tablet) ise menü solda sabit panel (280 px); dar ekranda eskisi gibi sol üstten açılan çekmece.
+
+## 10o. Sipariş ekranı: sepet düzenleme, adet tuş takımı, kalem seçme (2026-12-03, kullanıcının örnek görselleri)
+- **Sepet kutusu:** gönderilmemiş ürünler "Sepet (adet)" kutusunda; satırda ad, "fiyat / Adet", − adet +, satır toplamı, düzenle (kalem) simgesi.
+- **Adet tuş takımı:** adede dokununca alttan "ÜRÜN - Adet" tuş takımı (1-9, 00, 0, Sil, İptal/Tamam; en çok 999).
+- **Ürün düzenleme (kalem simgesi):** yuvarlak fotoğraf, ad, fiyat; − adet +; hızlı 1-5; Sipariş Notu; **Ekstra Ücret** (birim fiyata eklenir, yalnız bu sipariş; `order_items.extra_kurus`, `add_order_items` p_items.extra_kurus, 0–100.000 ₺); "Kaydet (toplam)".
+- **Kalem seçme:** gönderilmiş her kalemin başında onay kutusu (iptal/tamamen ödenmiş seçilemez). Seçim varsa çubuk: "N kalem seçili · tutar", **Hesap al** (seçili kalemlerin ödenmemiş adetleri, kalem bazlı ödeme), **Sil** (iptal, sebep sorulur), temizle. Patron ve kasa yapabilir. Telefon ve Windows aynı ekran.
+- **Windows sol menü kapatılabilir:** geniş ekranda sol üstteki menü düğmesi sabit menüyü gizler/gösterir.
