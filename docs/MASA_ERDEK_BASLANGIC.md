@@ -185,3 +185,10 @@ Kafe ve restoranlar için **QR menü + garson çağırma + adisyon (masa, sipari
 - **QR işareti:** QR'dan gelen kalemler `order_items.source = 'qr'`; adisyonda ürün adının yanında yeşil "QR", masa kartında "QR <adet>" etiketi (`order_summaries.qr_item_count`).
 - **Stok:** ürün düzenlemede "Stok takibi" + "Stok adedi". Satışta düşer, iptalde geri gelir (tetikleyici, kısmi iptal ve bölme doğru hesaplanır). **Eksiye düşebilir, satış durmaz.** Ürün kartlarında "Stok N" (0 ve altı kırmızı). "Satışta" anahtarı ayrı kaldı (kapalıysa satılamaz).
 - **QR menü bilgileri:** Ayarlar → QR Menü → Wi-Fi adı, Wi-Fi şifresi, adres, telefon, e-posta ("İşletmeden doldur" düğmesi). Menüde logo altındaki "Wi-Fi ve iletişim" düğmesi: şifre kopyalama, Google Maps yol tarifi, arama, e-posta.
+
+## 10m. QR menü yeni tasarım (2026-12-03, kullanıcının örnek görseli — 10k'nın yerine)
+- Örnek düzen uyarlandı (görseldeki marka, yazı ve fotoğraflar kullanılmadı). **Kahverengi #7A4436**, altın #E7B970, krem kart #FFF8ED, açık zemin #FFFDF9, başlık #5A3C35, fiyat #957B71.
+- Üstte kahverengi karşılama bandı (dalgalı alt kenar): logo + işletme adı, büyük işletme adı (son kelime altın), masa, "Menüyü gör" ve "Wi-Fi" düğmeleri, sağda yuvarlak çerçevede öne çıkan (yoksa ilk fotoğraflı) ürünün fotoğrafı.
+- Çerçeveli büyük harf kategori düğmeleri (seçili kahverengi dolu), arama, 3 sütunlu ürün kartları (fotoğraf, ad, fiyat; öne çıkanlarda kırmızı kalp; fotoğrafın sağ altında + / adet).
+- Altta kahverengi dalgalı alt bilgi: işletme, iletişim, kategoriler, ©.
+- Sipariş (Siparişi gör çubuğu) ve Garson (altın düğme) aynen çalışıyor. Yazı kuralı aynı; yalnız karşılama başlığı 26px.
