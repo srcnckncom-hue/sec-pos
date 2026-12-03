@@ -38,9 +38,17 @@ jobs:
             if [ -z "${!v}" ]; then echo "Eksik secret: $v"; exit 1; fi
           done
 
-      - uses: supabase/setup-cli@v1
-        with:
-          version: latest
+      # supabase/setup-cli "latest" sürümü GitHub API'den soruyor ve bazen
+      # "rate limit exceeded" hatası veriyor. npm'den kurmak bu sınıra takılmıyor.
+      # ^2: 2.x'in en yeni kararlı sürümü (3.x beta alınmaz).
+      - name: Supabase CLI kur
+        run: |
+          mkdir -p "$RUNNER_TEMP/sbcli"
+          cd "$RUNNER_TEMP/sbcli"
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund supabase@^2
+          echo "$RUNNER_TEMP/sbcli/node_modules/.bin" >> "$GITHUB_PATH"
+          ./node_modules/.bin/supabase --version
 
       - name: Projeye bağlan
         run: supabase link --project-ref "$SUPABASE_PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
