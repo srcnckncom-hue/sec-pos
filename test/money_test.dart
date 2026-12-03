@@ -19,6 +19,7 @@ void main() {
     test('binlik + virgül', () => expect(parseKurus('1.234,50'), 123450));
     test('noktalı ondalık', () => expect(parseKurus('12.50'), 1250));
     test('çok noktalı binlik', () => expect(parseKurus('1.234.567'), 123456700));
+    test('tek noktalı binlik', () => expect(parseKurus('1.250'), 125000));
     test('sembollü', () => expect(parseKurus('₺ 12,50'), 1250));
     test('boş', () => expect(parseKurus(''), isNull));
     test('harf', () => expect(parseKurus('abc'), isNull));

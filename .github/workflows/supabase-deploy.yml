@@ -53,3 +53,4 @@ jobs:
           supabase functions deploy register-business --no-verify-jwt --project-ref "$SUPABASE_PROJECT_REF" --yes
           supabase functions deploy staff-admin --no-verify-jwt --project-ref "$SUPABASE_PROJECT_REF" --yes
           supabase functions deploy platform-admin --no-verify-jwt --project-ref "$SUPABASE_PROJECT_REF" --yes
+          supabase functions deploy delete-account --no-verify-jwt --project-ref "$SUPABASE_PROJECT_REF" --yes

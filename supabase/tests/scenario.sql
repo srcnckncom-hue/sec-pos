@@ -291,5 +291,33 @@ exception when others then
 end $$;
 reset role;
 
+-- Yazıcı + kategori ataması + ayarlar: patron yazar, garson yazamaz, B göremez.
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+insert into public.printers (business_id, name, address) values (:'biz_a', 'Mutfak', '192.168.1.50')
+  returning id as yazici \gset
+insert into public.category_printers (category_id, printer_id, business_id)
+  values (:'cat_icecek', :'yazici', :'biz_a');
+insert into public.business_settings (business_id, close_receipt_printer_id, hide_prices)
+  values (:'biz_a', :'yazici', true);
+update public.businesses set closing_time = '02:00', contact_name = 'Ahmet' where id = :'biz_a';
+select public.business_report(now() - interval '1 day', now() + interval '1 day') is not null as rapor_calisti \gset
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+do $$
+begin
+  insert into public.printers (business_id, name) values (public.app_business_id(), 'X');
+  raise exception 'HATA: garson yazıcı ekledi';
+exception when others then
+  if sqlerrm like 'HATA:%' then raise; end if;
+end $$;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+select count(*) = 0 as yazici_izole from public.printers \gset
+\if :yazici_izole
+\else
+  \echo 'HATA: B, A yazıcısını görüyor'
+  select 1/0 as test_basarisiz;
+\endif
+reset role;
+
 select action, entity from public.audit_log order by id;
 \echo 'TÜM TESTLER GEÇTİ'

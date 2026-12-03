@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/supabase/supabase.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/widgets/dialogs.dart';
 import '../auth/session.dart';
 import '../management/areas_tables_screen.dart';
+import 'business_settings_screen.dart';
+import 'delete_account.dart';
+import 'printers_screen.dart';
 import '../management/customer_accounts_screen.dart';
 import '../management/menu_screen.dart';
 import '../management/payment_methods_screen.dart';
@@ -19,10 +21,13 @@ Future<void> showSettingsSheet(BuildContext context) {
 }
 
 class _Item {
-  const _Item(this.label, this.icon, [this.open]);
+  const _Item(this.label, this.icon, [this.open]) : danger = false;
+
+  const _Item.named(this.label, this.icon, this.open, {this.danger = false});
 
   final String label;
   final IconData icon;
+  final bool danger;
 
   /// null ise "Yakında".
   final void Function(BuildContext context, WidgetRef ref)? open;
@@ -35,33 +40,13 @@ void _push(BuildContext context, Widget screen) {
     ..push(MaterialPageRoute<void>(builder: (_) => screen));
 }
 
-Future<void> _editBusiness(BuildContext context, WidgetRef ref) async {
-  final session = ref.read(staffSessionProvider).value;
-  if (session == null) return;
-  final name = await nameDialog(
-    context,
-    title: 'İşletme ayarları',
-    label: 'İşletme adı',
-    initial: session.businessName,
-  );
-  if (name == null || !context.mounted) return;
-  final ok = await runAction(
-    context,
-    () async {
-      await supabase.from('businesses').update({'name': name}).eq('id', session.businessId);
-    },
-    success: 'İşletme adı kaydedildi',
-  );
-  if (ok) ref.invalidate(staffSessionProvider);
-}
-
 final List<_Item> _items = [
   const _Item('Aboneliğim', Icons.schedule_rounded),
-  _Item('İşletme Ayarları', Icons.apartment_rounded, (c, r) => _editBusiness(c, r)),
+  _Item('İşletme Ayarları', Icons.apartment_rounded, (c, _) => _push(c, const BusinessSettingsScreen())),
   const _Item('Abonelik Faturaları', Icons.receipt_long_rounded),
   const _Item('Genel Ayarlar', Icons.notifications_rounded),
   const _Item('Adisyonda Döviz', Icons.currency_exchange_rounded),
-  const _Item('Yazıcılar', Icons.print_rounded),
+  _Item('Yazıcılar', Icons.print_rounded, (c, _) => _push(c, const PrintersScreen())),
   _Item('Ürünler', Icons.inventory_2_rounded, (c, _) => _push(c, const MenuScreen())),
   _Item('Ödeme Yöntemleri', Icons.credit_card_rounded, (c, _) => _push(c, const PaymentMethodsScreen())),
   _Item('Çalışanlar - Kullanıcılar', Icons.groups_rounded, (c, _) => _push(c, const StaffScreen())),
@@ -73,6 +58,10 @@ final List<_Item> _items = [
   const _Item('Ek Ekran Ayarları', Icons.desktop_windows_rounded),
   const _Item('Entegrasyon', Icons.extension_rounded),
   const _Item('Eklentiler', Icons.power_rounded),
+  _Item.named('Hesabı Sil', Icons.delete_forever_rounded, (c, r) {
+    final session = r.read(staffSessionProvider).value;
+    if (session != null) startDeleteAccount(c, session);
+  }, danger: true),
 ];
 
 class _SettingsSheet extends ConsumerWidget {
@@ -173,7 +162,11 @@ class _TileState extends ConsumerState<_Tile> {
               child: Icon(
                 item.icon,
                 size: 30,
-                color: active ? Colors.white : (enabled ? AppColors.ink : AppColors.muted),
+                color: active
+                    ? Colors.white
+                    : item.danger
+                        ? AppColors.red
+                        : (enabled ? AppColors.ink : AppColors.muted),
               ),
             ),
             const SizedBox(height: AppSpacing.md),
@@ -185,7 +178,11 @@ class _TileState extends ConsumerState<_Tile> {
               style: TextStyle(
                 fontSize: 15,
                 height: 1.15,
-                color: active ? AppColors.primaryDeep : (enabled ? AppColors.ink : AppColors.muted),
+                color: active
+                    ? AppColors.primaryDeep
+                    : item.danger
+                        ? AppColors.red
+                        : (enabled ? AppColors.ink : AppColors.muted),
                 fontWeight: active ? FontWeight.w700 : FontWeight.w500,
               ),
             ),

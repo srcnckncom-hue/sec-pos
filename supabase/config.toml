@@ -11,3 +11,6 @@ verify_jwt = false
 
 [functions.platform-admin]
 verify_jwt = false
+
+[functions.delete-account]
+verify_jwt = false

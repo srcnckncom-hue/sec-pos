@@ -6,6 +6,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/widgets/async_view.dart';
 import '../../core/widgets/brand.dart';
+import '../../data/settings_data.dart';
 import '../auth/session.dart';
 import 'report_data.dart';
 
@@ -19,6 +20,7 @@ const _dayNames = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cum
 const _palette = [AppColors.blue, AppColors.green, AppColors.purple, AppColors.amber, AppColors.red];
 
 DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
+String _two(int n) => n.toString().padLeft(2, '0');
 String _date(DateTime d) => '${d.day} ${_monthNames[d.month - 1]} ${d.year}';
 
 enum _Preset {
@@ -51,7 +53,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   bool _tablesByCount = false;
 
   ReportRange _rangeFor(_Preset preset) {
-    final today = _day(DateTime.now());
+    // Kapanış saatinden önceyse (ör. 01:30, kapanış 02:00) iş günü hâlâ dün.
+    final closing = ref.read(businessProvider).value?.closingMinutes ?? 0;
+    final today = _day(DateTime.now().subtract(Duration(minutes: closing)));
     final tomorrow = today.add(const Duration(days: 1));
     return switch (preset) {
       _Preset.today => (from: today, to: tomorrow),
@@ -115,7 +119,11 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   @override
   Widget build(BuildContext context) {
     final session = ref.watch(staffSessionProvider).value;
-    final report = ref.watch(reportProvider(_range));
+    // İş günü kapanış saatinde biter (İşletme Ayarları): aralık o kadar kaydırılır.
+    final closing = ref.watch(businessProvider).value?.closingMinutes ?? 0;
+    final shift = Duration(minutes: closing);
+    final effective = (from: _range.from.add(shift), to: _range.to.add(shift));
+    final report = ref.watch(reportProvider(effective));
     final name = session?.businessName ?? 'S';
 
     return Scaffold(
@@ -130,8 +138,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             Expanded(
               child: RefreshIndicator(
                 onRefresh: () async {
-                  ref.invalidate(reportProvider(_range));
-                  await ref.read(reportProvider(_range).future);
+                  ref.invalidate(reportProvider(effective));
+                  await ref.read(reportProvider(effective).future);
                 },
                 child: ListView(
                   padding: const EdgeInsets.all(AppSpacing.lg),
@@ -145,11 +153,16 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                     const SizedBox(height: AppSpacing.lg),
                     AsyncView<ReportData>(
                       value: report,
-                      onRetry: () => ref.invalidate(reportProvider(_range)),
+                      onRetry: () => ref.invalidate(reportProvider(effective)),
                       builder: (data) => Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          _FinanceCard(title: 'Finansal Özet · $_rangeLabel', data: data),
+                          _FinanceCard(
+                            title: closing == 0
+                                ? 'Finansal Özet · $_rangeLabel'
+                                : 'Finansal Özet · $_rangeLabel (gün ${_two(closing ~/ 60)}:${_two(closing % 60)}\'de biter)',
+                            data: data,
+                          ),
                           if (_dayCount > 1) _DailyStats(data: data, dayCount: _dayCount),
                           _GeneralCard(data: data),
                           _TopProducts(

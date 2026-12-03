@@ -135,6 +135,15 @@ Kafe ve restoranlar için **QR menü + garson çağırma + adisyon (masa, sipari
 - Masa kartları **doğal sırada** (Masa 1, 2 … 10).
 - **Sol menü > Ayarlar** (patron): alttan ızgara. Çalışan: İşletme Ayarları (ad), Ürünler, Ödeme Yöntemleri, Çalışanlar, Oturma Düzeni, Cari Hesaplar. "Yakında": Aboneliğim, Abonelik Faturaları, Genel Ayarlar, Adisyonda Döviz, Yazıcılar, Kampanyalar, Tedarikçiler-Reçete, Ek Ekran, Entegrasyon, Eklentiler.
 
+## 10g. İşletme ayrımı + ayarlar (03.12.2026)
+- **İşletme ayrımı düzeltildi:** uygulama listeleri çıkışta temizlemiyordu; artık tüm veri sağlayıcıları giriş yapan işletmeye bağlı (`lib/data/scope.dart`) ve her sorgu `business_id` filtreli. Veritabanı ayrımı (RLS) zaten doğruydu.
+- **Hesabı Kapat** yenilendi: büyük kalan tutar kartı, yöntem kartları, ½ ⅓ ¼ + kişi sayısı, nakitte hızlı para ve para üstü, bahşiş, "sonra kalacak" bilgisi.
+- **Hesabı Sil** (App Store şartı): patron → işletme kodu yazarak tüm işletme verisi + girişler + fotoğraflar kalıcı silinir; diğer personel → kendi girişi. Sunucu: `delete-account`.
+- **İşletme Ayarları:** şirket adı, yetkili, para birimi (şimdilik TRY), **kapanış saati** (raporlarda iş günü bu saatte biter; gece yarısından sonraki satış önceki güne), ülke/şehir/ilçe/adres/telefon, saat dilimi İstanbul.
+- **Yazıcılar:** yazıcı listesi (ağ IP:port / Bluetooth / USB, 58-80 mm), **kategoriye göre yazıcı** (alt kategori atanmazsa üstününki), masa kapanınca adisyon yazıcısı, entegrasyon yazıcısı, bekleme süresi, "bu cihaz otomatik yazdırmaları yönetsin" (cihaza özel), fiş ayarları (not/ek seçenek/fiyat gizle, QR, sipariş sayısı, logo URL, alt yazı). **Gerçek çıktı henüz yok** (sonraki adım: ESC/POS ağ yazıcısı).
+- **Ürünler** ekranı örneğe göre: işlem düğmeleri (Yeni ürün, Yeni kategori, **Hızlı ürün ekle** — satır satır "ad fiyat", Kategoriler, Liste/Kart, Sıralamayı düzenle), toplam ürün, filtre hapları (Tümü, Favoriler, kategoriler), ürün kartları (fotoğraf, fiyat düğmesi, satışta/stokta yok, favori yıldızı). Kategoriler ayrı ekranda.
+- **Sıradaki işler:** yazıcıdan çıktı, Kampanyalar (tarih/gün/saat, fiyat veya yüzde indirim, ürün seçimi, hesap koşulu), stok + atık girişi, ürün ek seçenekleri.
+
 ## 11. Hâlâ beklenen bilgiler
 1. **Pilot işletme**: ilk 1–2 kafe/restoran; masa sayısı, mutfak/bar ayrı mı, fiş yazıcısı var mı?
 2. "SEC POS" adının App Store / Google Play'de ve marka olarak boşta olduğu kontrol edilecek.

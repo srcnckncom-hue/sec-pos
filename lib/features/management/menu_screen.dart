@@ -4,193 +4,756 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/money/money.dart';
 import '../../core/supabase/menu_images.dart';
 import '../../core/supabase/supabase.dart';
+import '../../core/text/normalize.dart';
+import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/widgets/async_view.dart';
+import '../../core/widgets/brand.dart';
 import '../../core/widgets/dialogs.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
 import '../auth/session.dart';
 
-/// Kategoriler (alt kategorili), ürünler, fotoğraflar, favoriler.
-/// Siparişin mutfağa/bara yönlendirilmesi burada sorulmaz; yazıcı
-/// ayarlarından belirlenecek (TODO).
-class MenuScreen extends ConsumerWidget {
-  const MenuScreen({super.key});
+// Siparişin mutfağa/bara yönlendirilmesi burada sorulmaz; yazıcı ayarlarından
+// (Ayarlar > Yazıcılar > Kategoriye göre yazıcı) belirlenir.
 
-  String _businessId(WidgetRef ref) => ref.read(staffSessionProvider).requireValue!.businessId;
+String _bizId(WidgetRef ref) => ref.read(staffSessionProvider).requireValue!.businessId;
 
-  void _reload(WidgetRef ref) {
-    ref.invalidate(menuCategoriesProvider);
-    ref.invalidate(menuItemsProvider);
-  }
+void _reloadMenu(WidgetRef ref) {
+  ref.invalidate(menuCategoriesProvider);
+  ref.invalidate(menuItemsProvider);
+}
 
-  Future<void> _editCategory(
-    BuildContext context,
-    WidgetRef ref, {
-    required List<MenuCategory> all,
-    MenuCategory? category,
-    String? parentId,
-    int nextOrder = 0,
-  }) async {
-    final result = await showAppSheet<_CategoryEdit>(
-      context: context,
-      builder: (_) => _CategoryDialog(
-        category: category,
-        all: all,
-        parentId: category?.parentId ?? parentId,
-        businessId: _businessId(ref),
-      ),
-    );
-    if (result == null || !context.mounted) return;
-    final values = {
-      'name': result.name,
-      'parent_id': result.parentId,
-      'image_path': result.imagePath,
-    };
-    final ok = await runAction(context, () async {
-      if (category == null) {
-        await supabase.from('menu_categories').insert({
-          ...values,
-          'business_id': _businessId(ref),
-          'sort_order': nextOrder,
-        });
-      } else {
-        await supabase.from('menu_categories').update(values).eq('id', category.id);
-        if (category.imagePath != result.imagePath) await deleteMenuImage(category.imagePath);
-      }
-    });
-    if (ok) _reload(ref);
-  }
+List<MenuCategory> _roots(List<MenuCategory> all) {
+  final ids = {for (final c in all) c.id};
+  return all.where((c) => c.parentId == null || !ids.contains(c.parentId)).toList();
+}
 
-  Future<void> _deleteCategory(
-    BuildContext context,
-    WidgetRef ref,
-    MenuCategory category, {
-    required int itemCount,
-    required int childCount,
-  }) async {
-    if (itemCount > 0 || childCount > 0) {
-      showMessage(context, 'Önce bu kategorideki ürünleri ve alt kategorileri silin ya da taşıyın.');
-      return;
+/// Ana kategoriler, hemen arkasından alt kategorileri ("Üst › Alt").
+List<(MenuCategory, String)> _flatCategories(List<MenuCategory> all) => [
+      for (final root in _roots(all)) ...[
+        (root, root.name),
+        for (final child in all.where((c) => c.parentId == root.id)) (child, '${root.name} › ${child.name}'),
+      ],
+    ];
+
+Future<void> _editCategory(
+  BuildContext context,
+  WidgetRef ref, {
+  required List<MenuCategory> all,
+  MenuCategory? category,
+  String? parentId,
+  int nextOrder = 0,
+}) async {
+  final result = await showAppSheet<_CategoryEdit>(
+    context: context,
+    builder: (_) => _CategoryDialog(
+      category: category,
+      all: all,
+      parentId: category?.parentId ?? parentId,
+      businessId: _bizId(ref),
+    ),
+  );
+  if (result == null || !context.mounted) return;
+  final values = {'name': result.name, 'parent_id': result.parentId, 'image_path': result.imagePath};
+  final ok = await runAction(context, () async {
+    if (category == null) {
+      await supabase.from('menu_categories').insert({
+        ...values,
+        'business_id': _bizId(ref),
+        'sort_order': nextOrder,
+      });
+    } else {
+      await supabase.from('menu_categories').update(values).eq('id', category.id);
+      if (category.imagePath != result.imagePath) await deleteMenuImage(category.imagePath);
     }
-    final confirmed = await confirmDialog(
-      context,
-      title: 'Kategoriyi sil',
-      message: '"${category.name}" silinsin mi?',
-    );
+  }, success: 'Kategori kaydedildi');
+  if (ok) _reloadMenu(ref);
+}
+
+Future<void> _deleteCategory(
+  BuildContext context,
+  WidgetRef ref,
+  MenuCategory category, {
+  required int itemCount,
+  required int childCount,
+}) async {
+  if (itemCount > 0 || childCount > 0) {
+    showMessage(context, 'Önce bu kategorideki ürünleri ve alt kategorileri silin ya da taşıyın.');
+    return;
+  }
+  final confirmed = await confirmDialog(context, title: 'Kategoriyi sil', message: '"${category.name}" silinsin mi?');
+  if (!confirmed || !context.mounted) return;
+  final ok = await runAction(context, () async {
+    await supabase.from('menu_categories').update({'active': false}).eq('id', category.id);
+  });
+  if (ok) _reloadMenu(ref);
+}
+
+Future<void> _editItem(
+  BuildContext context,
+  WidgetRef ref, {
+  required List<MenuCategory> categories,
+  required String categoryId,
+  MenuItem? item,
+  int nextOrder = 0,
+}) async {
+  final result = await showAppSheet<_ItemEdit>(
+    context: context,
+    builder: (_) => _ItemDialog(
+      item: item,
+      categories: categories,
+      categoryId: categoryId,
+      businessId: _bizId(ref),
+    ),
+  );
+  if (result == null || !context.mounted) return;
+
+  if (result.delete && item != null) {
+    final confirmed = await confirmDialog(context, title: 'Ürünü sil', message: '"${item.name}" silinsin mi?');
     if (!confirmed || !context.mounted) return;
     final ok = await runAction(context, () async {
-      await supabase.from('menu_categories').update({'active': false}).eq('id', category.id);
+      await supabase.from('menu_items').update({'active': false}).eq('id', item.id);
     });
-    if (ok) _reload(ref);
+    if (ok) _reloadMenu(ref);
+    return;
   }
 
-  Future<void> _editItem(
-    BuildContext context,
-    WidgetRef ref, {
-    required List<MenuCategory> categories,
-    required String categoryId,
-    MenuItem? item,
-    int nextOrder = 0,
-  }) async {
-    final result = await showAppSheet<_ItemEdit>(
-      context: context,
-      builder: (_) => _ItemDialog(
-        item: item,
-        categories: categories,
-        categoryId: categoryId,
-        businessId: _businessId(ref),
+  final values = {
+    'name': result.name,
+    'category_id': result.categoryId,
+    'price_kurus': result.priceKurus,
+    'description': result.description,
+    'available': result.available,
+    'is_favorite': result.isFavorite,
+    'image_path': result.imagePath,
+  };
+  final ok = await runAction(context, () async {
+    if (item == null) {
+      await supabase.from('menu_items').insert({...values, 'business_id': _bizId(ref), 'sort_order': nextOrder});
+    } else {
+      await supabase.from('menu_items').update(values).eq('id', item.id);
+      if (item.imagePath != result.imagePath) await deleteMenuImage(item.imagePath);
+    }
+  }, success: 'Ürün kaydedildi');
+  if (ok) _reloadMenu(ref);
+}
+
+Future<void> _updateItem(BuildContext context, WidgetRef ref, MenuItem item, Map<String, Object> values) async {
+  final ok = await runAction(context, () async {
+    await supabase.from('menu_items').update(values).eq('id', item.id);
+  });
+  if (ok) ref.invalidate(menuItemsProvider);
+}
+
+Future<void> _sort<T>(
+  BuildContext context,
+  WidgetRef ref, {
+  required String title,
+  required String table,
+  required List<T> items,
+  required String Function(T) id,
+  required String Function(T) label,
+}) async {
+  if (items.length < 2) {
+    showMessage(context, 'Sıralanacak en az iki kayıt olmalı');
+    return;
+  }
+  final ids = await showReorderSheet<T>(context, title: title, items: items, id: id, label: label);
+  if (ids == null || !context.mounted) return;
+  final ok = await runAction(context, () => saveSortOrder(table, ids), success: 'Sıralama kaydedildi');
+  if (ok) _reloadMenu(ref);
+}
+
+/// Hızlı ürün ekle: her satır "Ürün adı fiyat" (ör. "Türk kahvesi 60").
+Future<void> _quickAdd(
+  BuildContext context,
+  WidgetRef ref, {
+  required List<MenuCategory> categories,
+  required String categoryId,
+  required int existingCount,
+}) async {
+  final result = await showAppSheet<(String, List<(String, int)>)>(
+    context: context,
+    builder: (_) => _QuickAddSheet(categories: categories, categoryId: categoryId),
+  );
+  if (result == null || result.$2.isEmpty || !context.mounted) return;
+  final (targetId, rows) = result;
+  final ok = await runAction(context, () async {
+    await supabase.from('menu_items').insert([
+      for (final (i, row) in rows.indexed)
+        {
+          'business_id': _bizId(ref),
+          'category_id': targetId,
+          'name': row.$1,
+          'price_kurus': row.$2,
+          'sort_order': existingCount + i + 1,
+        },
+    ]);
+  }, success: '${rows.length} ürün eklendi');
+  if (ok) _reloadMenu(ref);
+}
+
+// ===================================================================
+// Ürünler ekranı
+// ===================================================================
+
+const _all = '__tumu__';
+const _fav = '__favori__';
+
+/// Ürünler: işlem düğmeleri, toplam, kategori filtreleri, ürün kartları.
+class MenuScreen extends ConsumerStatefulWidget {
+  const MenuScreen({super.key});
+
+  @override
+  ConsumerState<MenuScreen> createState() => _MenuScreenState();
+}
+
+class _MenuScreenState extends ConsumerState<MenuScreen> {
+  final _search = TextEditingController();
+  String _filter = _all;
+  bool _list = false;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  String? _defaultCategory(List<MenuCategory> all) {
+    if (_filter != _all && _filter != _fav && all.any((c) => c.id == _filter)) return _filter;
+    return all.isEmpty ? null : all.first.id;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final categories = ref.watch(menuCategoriesProvider);
+    final items = ref.watch(menuItemsProvider).value ?? const <MenuItem>[];
+    final name = ref.watch(staffSessionProvider).value?.businessName ?? 'S';
+
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          children: [
+            BrandTopBar(
+              badge: name.isEmpty ? 'S' : name[0].toUpperCase(),
+              onBack: () => Navigator.of(context).maybePop(),
+              search: _search,
+              searchHint: 'Ürün ara',
+              onSearchChanged: () => setState(() {}),
+              trailing: SquareIconButton(
+                icon: Icons.category_outlined,
+                color: AppColors.primary,
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const CategoriesScreen()),
+                ),
+              ),
+            ),
+            Expanded(
+              child: AsyncView<List<MenuCategory>>(
+                value: categories,
+                onRetry: () => _reloadMenu(ref),
+                builder: (all) => _body(context, all, items),
+              ),
+            ),
+          ],
+        ),
       ),
     );
-    if (result == null || !context.mounted) return;
+  }
 
-    if (result.delete && item != null) {
-      final confirmed = await confirmDialog(
-        context,
-        title: 'Ürünü sil',
-        message: '"${item.name}" silinsin mi?',
-      );
-      if (!confirmed || !context.mounted) return;
-      final ok = await runAction(context, () async {
-        await supabase.from('menu_items').update({'active': false}).eq('id', item.id);
-      });
-      if (ok) _reload(ref);
-      return;
+  Widget _body(BuildContext context, List<MenuCategory> all, List<MenuItem> items) {
+    final flat = _flatCategories(all);
+    final childrenOf = <String, List<String>>{};
+    for (final c in all) {
+      if (c.parentId != null) (childrenOf[c.parentId!] ??= []).add(c.id);
     }
+    final q = foldForSearch(_search.text);
 
-    final values = {
-      'name': result.name,
-      'category_id': result.categoryId,
-      'price_kurus': result.priceKurus,
-      'description': result.description,
-      'available': result.available,
-      'is_favorite': result.isFavorite,
-      'image_path': result.imagePath,
+    var visible = switch (_filter) {
+      _all => items,
+      _fav => items.where((i) => i.isFavorite).toList(),
+      final id => items.where((i) => i.categoryId == id || (childrenOf[id] ?? const []).contains(i.categoryId)).toList(),
     };
-    final ok = await runAction(context, () async {
-      if (item == null) {
-        await supabase.from('menu_items').insert({
-          ...values,
-          'business_id': _businessId(ref),
-          'sort_order': nextOrder,
-        });
-      } else {
-        await supabase.from('menu_items').update(values).eq('id', item.id);
-        if (item.imagePath != result.imagePath) await deleteMenuImage(item.imagePath);
-      }
-    });
-    if (ok) _reload(ref);
-  }
+    if (q.isNotEmpty) visible = visible.where((i) => foldForSearch(i.name).contains(q)).toList();
+    final defaultCategory = _defaultCategory(all);
+    final filterCategory = all.where((c) => c.id == _filter).firstOrNull;
 
-  Future<void> _sort<T>(
-    BuildContext context,
-    WidgetRef ref, {
-    required String title,
-    required String table,
-    required List<T> items,
-    required String Function(T) id,
-    required String Function(T) label,
-  }) async {
-    final ids = await showReorderSheet<T>(context, title: title, items: items, id: id, label: label);
-    if (ids == null || !context.mounted) return;
-    final ok = await runAction(context, () => saveSortOrder(table, ids), success: 'Sıralama kaydedildi');
-    if (ok) _reload(ref);
-  }
+    void needCategory() => showMessage(context, 'Önce bir kategori ekleyin');
 
-  Future<void> _toggleAvailable(BuildContext context, WidgetRef ref, MenuItem item, bool value) async {
-    final ok = await runAction(context, () async {
-      await supabase.from('menu_items').update({'available': value}).eq('id', item.id);
-    });
-    if (ok) ref.invalidate(menuItemsProvider);
+    return ListView(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      children: [
+        // İşlem düğmeleri
+        Container(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(28),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Column(
+            children: [
+              GridView.count(
+                crossAxisCount: 2,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                mainAxisSpacing: AppSpacing.sm,
+                crossAxisSpacing: AppSpacing.sm,
+                childAspectRatio: 3.4,
+                children: [
+                  _ActionTile(
+                    icon: Icons.add,
+                    label: 'Yeni Ürün Ekle',
+                    primary: true,
+                    onTap: defaultCategory == null
+                        ? needCategory
+                        : () => _editItem(context, ref, categories: all, categoryId: defaultCategory, nextOrder: items.length + 1),
+                  ),
+                  _ActionTile(
+                    icon: Icons.add,
+                    label: 'Yeni Kategori Ekle',
+                    onTap: () => _editCategory(context, ref, all: all, nextOrder: _roots(all).length + 1),
+                  ),
+                  _ActionTile(
+                    icon: Icons.bolt_rounded,
+                    label: 'Hızlı Ürün Ekle',
+                    onTap: defaultCategory == null
+                        ? needCategory
+                        : () => _quickAdd(
+                              context,
+                              ref,
+                              categories: all,
+                              categoryId: defaultCategory,
+                              existingCount: items.length,
+                            ),
+                  ),
+                  _ActionTile(
+                    icon: Icons.category_outlined,
+                    label: 'Kategoriler',
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(builder: (_) => const CategoriesScreen()),
+                    ),
+                  ),
+                  _ActionTile(
+                    icon: _list ? Icons.grid_view_rounded : Icons.format_list_bulleted,
+                    label: _list ? 'Kart Görünüm' : 'Liste Görünüm',
+                    onTap: () => setState(() => _list = !_list),
+                  ),
+                  _ActionTile(
+                    icon: Icons.swap_vert_rounded,
+                    label: 'Sıralamayı Düzenle',
+                    onTap: () {
+                      if (filterCategory == null) {
+                        _sort<MenuCategory>(
+                          context,
+                          ref,
+                          title: 'Kategorileri sırala',
+                          table: 'menu_categories',
+                          items: _roots(all),
+                          id: (c) => c.id,
+                          label: (c) => c.name,
+                        );
+                      } else {
+                        _sort<MenuItem>(
+                          context,
+                          ref,
+                          title: '${filterCategory.name}: ürünleri sırala',
+                          table: 'menu_items',
+                          items: items.where((i) => i.categoryId == filterCategory.id).toList(),
+                          id: (i) => i.id,
+                          label: (i) => i.name,
+                        );
+                      }
+                    },
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.inventory_2_rounded, color: AppColors.primary, size: 20),
+                  const SizedBox(width: 6),
+                  Text('${items.length} Toplam Ürün', style: const TextStyle(fontSize: 16, color: AppColors.muted)),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        // Kategori filtreleri
+        Container(
+          height: 76,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(28),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.md),
+            children: [
+              _FilterPill(label: 'Tümü', selected: _filter == _all, onTap: () => setState(() => _filter = _all)),
+              _FilterPill(
+                label: 'Favoriler',
+                icon: Icons.star_rounded,
+                selected: _filter == _fav,
+                onTap: () => setState(() => _filter = _fav),
+              ),
+              for (final (c, label) in flat)
+                _FilterPill(
+                  label: label.toUpperCase(),
+                  selected: _filter == c.id,
+                  onTap: () => setState(() => _filter = c.id),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                '${visible.length} ürün${filterCategory == null ? '' : ' · ${filterCategory.name}'}',
+                style: const TextStyle(fontSize: 15, color: AppColors.muted),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.md),
+        if (all.isEmpty)
+          const EmptyState(
+            icon: Icons.restaurant_menu_outlined,
+            message: 'Henüz kategori yok.\n"Yeni Kategori Ekle" ile başlayın.',
+          )
+        else if (visible.isEmpty)
+          const EmptyState(message: 'Bu filtrede ürün yok.')
+        else if (_list)
+          for (final item in visible)
+            _ProductRow(
+              item: item,
+              onEdit: () => _editItem(context, ref, categories: all, categoryId: item.categoryId, item: item),
+              onToggle: (v) => _updateItem(context, ref, item, {'available': v}),
+            )
+        else
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: 240,
+              mainAxisSpacing: AppSpacing.md,
+              crossAxisSpacing: AppSpacing.md,
+              childAspectRatio: 0.66,
+            ),
+            itemCount: visible.length,
+            itemBuilder: (context, index) {
+              final item = visible[index];
+              return _ProductCard(
+                item: item,
+                onEdit: () => _editItem(context, ref, categories: all, categoryId: item.categoryId, item: item),
+                onToggleAvailable: () => _updateItem(context, ref, item, {'available': !item.available}),
+                onToggleFavorite: () => _updateItem(context, ref, item, {'is_favorite': !item.isFavorite}),
+              );
+            },
+          ),
+      ],
+    );
   }
+}
+
+class _ActionTile extends StatelessWidget {
+  const _ActionTile({required this.icon, required this.label, required this.onTap, this.primary = false});
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool primary;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: Ink(
+        decoration: BoxDecoration(
+          color: primary ? null : AppColors.background.withValues(alpha: 0.6),
+          gradient: primary ? AppColors.orangeGradient : null,
+          borderRadius: BorderRadius.circular(22),
+          border: primary ? null : Border.all(color: AppColors.border, width: 1.5),
+          boxShadow: primary ? AppColors.orangeGlow : null,
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(22),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, color: primary ? Colors.white : AppColors.ink),
+                  const SizedBox(width: 8),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: primary ? Colors.white : AppColors.ink,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FilterPill extends StatelessWidget {
+  const _FilterPill({required this.label, required this.selected, required this.onTap, this.icon});
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(right: AppSpacing.sm),
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: selected ? null : Colors.white,
+            gradient: selected ? AppColors.orangeGradient : null,
+            borderRadius: BorderRadius.circular(30),
+            border: Border.all(color: selected ? Colors.transparent : AppColors.border, width: 2),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: 20, color: selected ? Colors.white : AppColors.ink),
+                const SizedBox(width: 6),
+              ],
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  color: selected ? Colors.white : AppColors.ink,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ProductCard extends StatelessWidget {
+  const _ProductCard({
+    required this.item,
+    required this.onEdit,
+    required this.onToggleAvailable,
+    required this.onToggleFavorite,
+  });
+
+  final MenuItem item;
+  final VoidCallback onEdit;
+  final VoidCallback onToggleAvailable;
+  final VoidCallback onToggleFavorite;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(
+          color: item.isFavorite ? AppColors.primary.withValues(alpha: 0.6) : AppColors.border,
+          width: 1.5,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: Stack(
+              children: [
+                Center(
+                  child: AspectRatio(
+                    aspectRatio: 1,
+                    child: GestureDetector(
+                      onTap: onEdit,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(24),
+                        child: Opacity(
+                          opacity: item.available ? 1 : 0.45,
+                          child: MenuImage(path: item.imagePath, name: item.name),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: 0,
+                  right: 0,
+                  child: GestureDetector(
+                    onTap: onToggleFavorite,
+                    child: Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                      child: Icon(
+                        item.isFavorite ? Icons.star_rounded : Icons.star_border_rounded,
+                        color: item.isFavorite ? AppColors.amber : AppColors.muted,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            item.name.toUpperCase(),
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, height: 1.15),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          SizedBox(
+            height: 46,
+            child: Material(
+              color: Colors.transparent,
+              child: Ink(
+                decoration: BoxDecoration(
+                  gradient: AppColors.orangeGradient,
+                  borderRadius: BorderRadius.circular(22),
+                ),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(22),
+                  onTap: onEdit,
+                  child: Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            formatKurus(item.priceKurus),
+                            style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800),
+                          ),
+                          const SizedBox(width: 6),
+                          const Icon(Icons.edit, color: Colors.white, size: 18),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          SizedBox(
+            height: 38,
+            child: OutlinedButton.icon(
+              onPressed: onToggleAvailable,
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(0, 38),
+                padding: EdgeInsets.zero,
+                backgroundColor: (item.available ? AppColors.green : AppColors.red).withValues(alpha: 0.08),
+                foregroundColor: item.available ? AppColors.green : AppColors.red,
+                side: BorderSide(color: (item.available ? AppColors.green : AppColors.red).withValues(alpha: 0.5)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+              ),
+              icon: Icon(item.available ? Icons.check_circle_outline : Icons.remove_shopping_cart_outlined, size: 18),
+              label: Text(item.available ? 'Satışta' : 'Stokta yok'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ProductRow extends StatelessWidget {
+  const _ProductRow({required this.item, required this.onEdit, required this.onToggle});
+
+  final MenuItem item;
+  final VoidCallback onEdit;
+  final ValueChanged<bool> onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: ListTile(
+        onTap: onEdit,
+        leading: ClipRRect(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          child: SizedBox(width: 48, height: 48, child: MenuImage(path: item.imagePath, name: item.name)),
+        ),
+        title: Row(
+          children: [
+            Flexible(child: Text(item.name, style: const TextStyle(fontWeight: FontWeight.w600))),
+            if (item.isFavorite) ...[
+              const SizedBox(width: 4),
+              const Icon(Icons.star_rounded, size: 16, color: AppColors.amber),
+            ],
+          ],
+        ),
+        subtitle: Text(item.available ? formatKurus(item.priceKurus) : '${formatKurus(item.priceKurus)} · Stokta yok'),
+        trailing: Switch(value: item.available, onChanged: onToggle),
+      ),
+    );
+  }
+}
+
+// ===================================================================
+// Kategoriler ekranı (ekle, düzenle, sil, alt kategori, sırala)
+// ===================================================================
+
+class CategoriesScreen extends ConsumerWidget {
+  const CategoriesScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final categories = ref.watch(menuCategoriesProvider);
-    final items = ref.watch(menuItemsProvider);
-
-    final all = categories.value ?? const <MenuCategory>[];
-    final allIds = {for (final c in all) c.id};
-    final rootList = all.where((c) => c.parentId == null || !allIds.contains(c.parentId)).toList();
+    final items = ref.watch(menuItemsProvider).value ?? const <MenuItem>[];
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Kategoriler ve ürünler'),
+        title: const Text('Kategoriler'),
         actions: [
-          if (rootList.length > 1)
-            IconButton(
-              tooltip: 'Kategorileri sırala',
-              icon: const Icon(Icons.swap_vert_rounded),
-              onPressed: () => _sort<MenuCategory>(
-                context,
-                ref,
-                title: 'Kategorileri sırala',
-                table: 'menu_categories',
-                items: rootList,
-                id: (c) => c.id,
-                label: (c) => c.name,
-              ),
+          IconButton(
+            tooltip: 'Kategorileri sırala',
+            icon: const Icon(Icons.swap_vert_rounded),
+            onPressed: () => _sort<MenuCategory>(
+              context,
+              ref,
+              title: 'Kategorileri sırala',
+              table: 'menu_categories',
+              items: _roots(categories.value ?? const []),
+              id: (c) => c.id,
+              label: (c) => c.name,
             ),
+          ),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
@@ -198,93 +761,75 @@ class MenuScreen extends ConsumerWidget {
           context,
           ref,
           all: categories.value ?? const [],
-          nextOrder: (categories.value?.length ?? 0) + 1,
+          nextOrder: _roots(categories.value ?? const []).length + 1,
         ),
         icon: const Icon(Icons.add),
         label: const Text('Kategori ekle'),
       ),
       body: AsyncView<List<MenuCategory>>(
         value: categories,
-        onRetry: () => _reload(ref),
+        onRetry: () => _reloadMenu(ref),
         builder: (all) {
           if (all.isEmpty) {
-            return const EmptyState(
-              icon: Icons.restaurant_menu_outlined,
-              message: 'Henüz kategori yok.\n"Kategori ekle" ile Alkollü içecekler, Tatlılar gibi kategorileri açın.',
-            );
+            return const EmptyState(icon: Icons.category_outlined, message: 'Henüz kategori yok.');
           }
-          final ids = {for (final c in all) c.id};
-          final roots = all.where((c) => c.parentId == null || !ids.contains(c.parentId)).toList();
-          final itemList = items.value ?? const <MenuItem>[];
-
-          Widget section(MenuCategory category, int depth) {
-            final children = all.where((c) => c.parentId == category.id).toList();
-            final categoryItems = itemList.where((i) => i.categoryId == category.id).toList();
-            return _CategorySection(
-              category: category,
-              depth: depth,
-              items: categoryItems,
-              onEdit: () => _editCategory(context, ref, all: all, category: category),
-              onDelete: () => _deleteCategory(
-                context,
-                ref,
-                category,
-                itemCount: categoryItems.length,
-                childCount: children.length,
+          Widget tile(MenuCategory c, {required bool child}) {
+            final children = all.where((x) => x.parentId == c.id).toList();
+            final count = items.where((i) => i.categoryId == c.id).length;
+            return Container(
+              margin: EdgeInsets.only(left: child ? AppSpacing.xl : 0, bottom: AppSpacing.sm),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: AppColors.border),
               ),
-              onAddSub: depth == 0
-                  ? () => _editCategory(
-                        context,
-                        ref,
-                        all: all,
-                        parentId: category.id,
-                        nextOrder: children.length + 1,
-                      )
-                  : null,
-              onAddItem: () => _editItem(
-                context,
-                ref,
-                categories: all,
-                categoryId: category.id,
-                nextOrder: categoryItems.length + 1,
+              child: ListTile(
+                leading: ClipRRect(
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  child: SizedBox(width: 44, height: 44, child: MenuImage(path: c.imagePath, name: c.name)),
+                ),
+                title: Text(c.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: Text([
+                  '$count ürün',
+                  if (children.isNotEmpty) '${children.length} alt kategori',
+                ].join(' · ')),
+                onTap: () => _editCategory(context, ref, all: all, category: c),
+                trailing: PopupMenuButton<String>(
+                  onSelected: (v) {
+                    switch (v) {
+                      case 'sub':
+                        _editCategory(context, ref, all: all, parentId: c.id, nextOrder: children.length + 1);
+                      case 'sortsub':
+                        _sort<MenuCategory>(
+                          context,
+                          ref,
+                          title: '${c.name}: alt kategorileri sırala',
+                          table: 'menu_categories',
+                          items: children,
+                          id: (x) => x.id,
+                          label: (x) => x.name,
+                        );
+                      case 'delete':
+                        _deleteCategory(context, ref, c, itemCount: count, childCount: children.length);
+                    }
+                  },
+                  itemBuilder: (_) => [
+                    if (!child) const PopupMenuItem(value: 'sub', child: Text('Alt kategori ekle')),
+                    if (children.length > 1) const PopupMenuItem(value: 'sortsub', child: Text('Alt kategorileri sırala')),
+                    const PopupMenuItem(value: 'delete', child: Text('Sil')),
+                  ],
+                ),
               ),
-              onEditItem: (item) =>
-                  _editItem(context, ref, categories: all, categoryId: category.id, item: item),
-              onToggleItem: (item, value) => _toggleAvailable(context, ref, item, value),
-              onSortItems: categoryItems.length > 1
-                  ? () => _sort<MenuItem>(
-                        context,
-                        ref,
-                        title: '${category.name}: ürünleri sırala',
-                        table: 'menu_items',
-                        items: categoryItems,
-                        id: (i) => i.id,
-                        label: (i) => i.name,
-                      )
-                  : null,
-              onSortChildren: children.length > 1
-                  ? () => _sort<MenuCategory>(
-                        context,
-                        ref,
-                        title: '${category.name}: alt kategorileri sırala',
-                        table: 'menu_categories',
-                        items: children,
-                        id: (c) => c.id,
-                        label: (c) => c.name,
-                      )
-                  : null,
-              children: [for (final child in children) section(child, depth + 1)],
             );
           }
 
           return ListView(
             padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, 96),
             children: [
-              for (final root in roots)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpacing.lg),
-                  child: Card(child: section(root, 0)),
-                ),
+              for (final root in _roots(all)) ...[
+                tile(root, child: false),
+                for (final c in all.where((x) => x.parentId == root.id)) tile(c, child: true),
+              ],
             ],
           );
         },
@@ -293,137 +838,86 @@ class MenuScreen extends ConsumerWidget {
   }
 }
 
-class _CategorySection extends StatelessWidget {
-  const _CategorySection({
-    required this.category,
-    required this.depth,
-    required this.items,
-    required this.onEdit,
-    required this.onDelete,
-    required this.onAddSub,
-    required this.onAddItem,
-    required this.onEditItem,
-    required this.onToggleItem,
-    required this.onSortItems,
-    required this.onSortChildren,
-    required this.children,
-  });
+class _QuickAddSheet extends StatefulWidget {
+  const _QuickAddSheet({required this.categories, required this.categoryId});
 
-  final MenuCategory category;
-  final int depth;
-  final List<MenuItem> items;
-  final VoidCallback onEdit;
-  final VoidCallback onDelete;
-  final VoidCallback? onAddSub;
-  final VoidCallback onAddItem;
-  final void Function(MenuItem item) onEditItem;
-  final void Function(MenuItem item, bool value) onToggleItem;
-  final VoidCallback? onSortItems;
-  final VoidCallback? onSortChildren;
-  final List<Widget> children;
+  final List<MenuCategory> categories;
+  final String categoryId;
+
+  @override
+  State<_QuickAddSheet> createState() => _QuickAddSheetState();
+}
+
+class _QuickAddSheetState extends State<_QuickAddSheet> {
+  final _text = TextEditingController();
+  late String _categoryId = widget.categoryId;
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  /// "Türk kahvesi 60" / "Su 15,50" → (ad, kuruş). Fiyatsız satır atlanır.
+  List<(String, int)> get _rows {
+    final rows = <(String, int)>[];
+    for (final raw in _text.text.split('\n')) {
+      final line = raw.trim();
+      if (line.isEmpty) continue;
+      final match = RegExp(r'^(.*?)[\s;:\-]+(₺?\s*[\d.,]+)\s*(₺|TL)?$').firstMatch(line);
+      if (match == null) continue;
+      final name = match.group(1)!.trim();
+      final price = parseKurus(match.group(2)!);
+      if (name.isEmpty || price == null) continue;
+      rows.add((name, price));
+    }
+    return rows;
+  }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: EdgeInsets.only(left: depth * AppSpacing.lg),
-      child: Column(
+    final rows = _rows;
+    final flat = _flatCategories(widget.categories);
+    return AppSheet(
+      title: const Text('Hızlı ürün ekle'),
+      content: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.sm, 0),
-            child: Row(
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                  child: SizedBox(
-                    width: 44,
-                    height: 44,
-                    child: MenuImage(path: category.imagePath, name: category.name),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Text(
-                    depth == 0 ? category.name : '↳ ${category.name}',
-                    style: (depth == 0 ? theme.textTheme.titleMedium : theme.textTheme.titleSmall)
-                        ?.copyWith(fontWeight: FontWeight.w700),
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Düzenle',
-                  icon: const Icon(Icons.edit_outlined),
-                  onPressed: onEdit,
-                ),
-                IconButton(
-                  tooltip: 'Sil',
-                  icon: const Icon(Icons.delete_outline),
-                  onPressed: onDelete,
-                ),
-              ],
-            ),
+          DropdownButtonFormField<String>(
+            initialValue: _categoryId,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Kategori'),
+            items: [for (final (c, label) in flat) DropdownMenuItem(value: c.id, child: Text(label))],
+            onChanged: (v) => setState(() => _categoryId = v ?? _categoryId),
           ),
-          for (final item in items)
-            ListTile(
-              leading: ClipRRect(
-                borderRadius: BorderRadius.circular(AppRadius.sm),
-                child: SizedBox(
-                  width: 40,
-                  height: 40,
-                  child: MenuImage(path: item.imagePath, name: item.name),
-                ),
-              ),
-              title: Row(
-                children: [
-                  Flexible(child: Text(item.name)),
-                  if (item.isFavorite) ...[
-                    const SizedBox(width: AppSpacing.xs),
-                    const Icon(Icons.star, size: 16, color: Color(0xFFF2A541)),
-                  ],
-                ],
-              ),
-              subtitle: Text(
-                item.available
-                    ? formatKurus(item.priceKurus)
-                    : '${formatKurus(item.priceKurus)} · Stokta yok',
-              ),
-              trailing: Switch(value: item.available, onChanged: (v) => onToggleItem(item, v)),
-              onTap: () => onEditItem(item),
+          const SizedBox(height: AppSpacing.md),
+          TextField(
+            controller: _text,
+            autofocus: true,
+            minLines: 6,
+            maxLines: 12,
+            decoration: const InputDecoration(
+              labelText: 'Her satıra bir ürün: ad ve fiyat',
+              hintText: 'Türk kahvesi 60\nÇay 20\nSu 15,50',
+              alignLabelWithHint: true,
             ),
-          ...children,
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-            child: Wrap(
-              spacing: AppSpacing.sm,
-              children: [
-                TextButton.icon(
-                  onPressed: onAddItem,
-                  icon: const Icon(Icons.add),
-                  label: Text(depth == 0 ? 'Ürün ekle' : '${category.name}: ürün ekle'),
-                ),
-                if (onAddSub != null)
-                  TextButton.icon(
-                    onPressed: onAddSub,
-                    icon: const Icon(Icons.subdirectory_arrow_right),
-                    label: const Text('Alt kategori ekle'),
-                  ),
-                if (onSortItems != null)
-                  TextButton.icon(
-                    onPressed: onSortItems,
-                    icon: const Icon(Icons.swap_vert_rounded),
-                    label: const Text('Ürünleri sırala'),
-                  ),
-                if (onSortChildren != null)
-                  TextButton.icon(
-                    onPressed: onSortChildren,
-                    icon: const Icon(Icons.swap_vert_rounded),
-                    label: const Text('Alt kategorileri sırala'),
-                  ),
-              ],
-            ),
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            rows.isEmpty ? 'Satır sonuna fiyat yazın.' : '${rows.length} ürün eklenecek',
+            style: const TextStyle(color: AppColors.muted),
           ),
         ],
       ),
+      actions: [
+        OutlinedButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Vazgeç')),
+        FilledButton(
+          onPressed: rows.isEmpty ? null : () => Navigator.of(context).pop((_categoryId, rows)),
+          child: const Text('Ekle'),
+        ),
+      ],
     );
   }
 }

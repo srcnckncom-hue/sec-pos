@@ -6,6 +6,7 @@ import '../admin/admin_screen.dart';
 import '../auth/session.dart';
 import '../management/customer_accounts_screen.dart';
 import '../reports/reports_screen.dart';
+import '../settings/delete_account.dart';
 import '../settings/settings_sheet.dart';
 
 /// Sol üstteki menü. Yönetim bölümü yalnız patrona görünür.
@@ -64,6 +65,16 @@ class AppDrawer extends ConsumerWidget {
                   final navigator = Navigator.of(context);
                   navigator.pop();
                   showSettingsSheet(navigator.context);
+                },
+              ),
+            if (session != null && session.role != StaffRole.owner)
+              ListTile(
+                leading: const Icon(Icons.person_remove_outlined),
+                title: const Text('Hesabımı sil'),
+                onTap: () {
+                  final navigator = Navigator.of(context);
+                  navigator.pop();
+                  startDeleteAccount(navigator.context, session);
                 },
               ),
             if (isPlatformAdmin) ...[

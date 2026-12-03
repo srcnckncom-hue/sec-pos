@@ -21,7 +21,7 @@ String formatKurus(int kurus, {String symbol = '₺'}) {
 
 /// Kullanıcının yazdığı tutarı kuruşa çevirir. Hatalıysa null.
 ///
-/// Kabul edilenler: `12`, `12,5`, `12,50`, `1.234,50`, `12.50`, `₺ 12,50`.
+/// Kabul edilenler: `12`, `12,5`, `12,50`, `1.234,50`, `1.250`, `12.50`, `₺ 12,50`.
 /// Virgül varsa ondalık ayracı odur, noktalar binlik sayılır.
 int? parseKurus(String input) {
   var text = input.replaceAll('₺', '').replaceAll('TL', '').replaceAll(' ', '');
@@ -29,7 +29,8 @@ int? parseKurus(String input) {
 
   if (text.contains(',')) {
     text = text.replaceAll('.', '').replaceAll(',', '.');
-  } else if ('.'.allMatches(text).length > 1) {
+  } else if (RegExp(r'^\d{1,3}(\.\d{3})+$').hasMatch(text)) {
+    // "1.250" ya da "1.234.567": noktalar binlik ayracı.
     text = text.replaceAll('.', '');
   }
 
