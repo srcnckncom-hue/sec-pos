@@ -163,5 +163,5 @@ Kafe ve restoranlar için **QR menü + garson çağırma + adisyon (masa, sipari
 - **Adres yapısı (işletmeye göre ayrı):** `https://qr.scsoftware.com.tr/<işletme kodu>/<masa kodu>`. Masasız `.../<işletme kodu>` = işletmenin genel menüsü (vitrin, paket). Masa kodu başka işletmeninse, yenilenmişse ya da işletme askıdaysa sayfa açılmaz.
 - **Sunucu:** `public_menu(p_code, p_table_token)` (anon okuyabilir; yalnız aktif kategori/ürün, ad, açıklama, fiyat, fotoğraf, tükendi, favori).
 - **Sayfa:** `qr-web/index.html` (tek dosya, telefon öncelikli, turkuaz). Arama, kategori hapları, alt kategoriler, öne çıkanlar, tükendi etiketi. `config.js` CI'da (QR menü paketle) ENV_JSON'dan üretilir.
-- **Barındırma:** TODO — alan adının DNS'i nerede yönetiliyor öğrenilecek; cPanel ise `.htaccess`, Cloudflare Pages ise `_redirects` hazır.
+- **Barındırma:** Güzel Hosting (guzel.net.tr), DirectAdmin. Alt alan adı `qr`, klasör `public_html/qr` (DirectAdmin varsayılanı), Let's Encrypt SSL. Dosyalar "QR menü paketle" çıktısından yüklenir; menü verisi canlı geldiği için menü değişince yeniden yükleme gerekmez, yalnız sayfa tasarımı değişince.
 - **Sonraki:** garson çağır / hesap iste düğmeleri + uygulamada bildirim, menü dilleri (TR/EN/RU/DE).
