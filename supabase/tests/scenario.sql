@@ -496,5 +496,14 @@ reset role;
   select 1/0 as test_basarisiz;
 \endif
 
+set role anon;
+select jsonb_array_length(public.public_menu(:'b_code', :'yeni_qr') -> 'popular') >= 1 as populer_ok \gset
+reset role;
+\if :populer_ok
+\else
+  \echo 'HATA: popüler ürünler'
+  select 1/0 as test_basarisiz;
+\endif
+
 select action, entity from public.audit_log order by id;
 \echo 'TÜM TESTLER GEÇTİ'

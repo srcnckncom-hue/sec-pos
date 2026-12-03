@@ -205,3 +205,9 @@ Kafe ve restoranlar için **QR menü + garson çağırma + adisyon (masa, sipari
 - **Ürün düzenleme (kalem simgesi):** yuvarlak fotoğraf, ad, fiyat; − adet +; hızlı 1-5; Sipariş Notu; **Ekstra Ücret** (birim fiyata eklenir, yalnız bu sipariş; `order_items.extra_kurus`, `add_order_items` p_items.extra_kurus, 0–100.000 ₺); "Kaydet (toplam)".
 - **Kalem seçme:** gönderilmiş her kalemin başında onay kutusu (iptal/tamamen ödenmiş seçilemez). Seçim varsa çubuk: "N kalem seçili · tutar", **Hesap al** (seçili kalemlerin ödenmemiş adetleri, kalem bazlı ödeme), **Sil** (iptal, sebep sorulur), temizle. Patron ve kasa yapabilir. Telefon ve Windows aynı ekran.
 - **Windows sol menü kapatılabilir:** geniş ekranda sol üstteki menü düğmesi sabit menüyü gizler/gösterir.
+
+## 10p. QR menü yeni tasarım (lacivert) + Poppins yazı tipi (2026-12-03, kullanıcının örnek görselleri — 10k/10m'nin yerine)
+- **Yazı tipi:** Poppins hem uygulamada (Windows/iOS/Android; `assets/fonts`, ThemeData.fontFamily) hem QR menüde (`qr-web/fonts`, kendi sunucumuzda; Google'a istek yok). Lisans SIL OFL 1.1 (`OFL.txt` yanında). Ağırlıklar: 400, 500, 700.
+- **QR menü düzeni:** lacivert degrade üst çubuk ("İşletme - Menü", solda menü, sağda arama), altında "Bölüm > Masa". Ana sayfa: "Bunları Beğenebilirsiniz!.." (favori ürünler, yatay), 2 sütun fotoğraflı kategori kartları (kategori fotoğrafı yoksa içindeki ilk ürün fotoğrafı), "En Çok Tercih Edilenler.." (son 30 günün en çok satan 8 ürünü; `public_menu.popular`). Kategori sayfası: "‹ Kategorilere Dön" + kategori adı (≡ ile kategori listesi), satır satır ürün (fotoğraf, ad, açıklama, fiyat; satışta değilse "(Şu anda mevcut değil)"), alt kategoriler başlıkla. Telefonun geri tuşu kategoriden ana sayfaya döner (#k=).
+- Yan menü: kategoriler, Garson çağır / Hesap iste, Wi-Fi ve iletişim. Sipariş (Siparişi gör çubuğu) ve Garson düğmesi aynen.
+- Örnekteki dil seçici (TR) yok: menü çevirileri henüz yapılmadı (TODO).

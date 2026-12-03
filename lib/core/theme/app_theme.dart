@@ -40,7 +40,7 @@ abstract final class AppTheme {
       brightness: brightness,
       colorScheme: scheme,
       scaffoldBackgroundColor: isLight ? AppColors.background : scheme.surface,
-      // TODO(tasarım): Font onaylanınca fontFamily burada ayarlanacak.
+      fontFamily: 'Poppins',
       cardTheme: CardThemeData(
         elevation: 0,
         margin: EdgeInsets.zero,
