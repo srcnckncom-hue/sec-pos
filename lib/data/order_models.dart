@@ -34,6 +34,7 @@ class OrderLine {
     required this.paidQuantity,
     required this.paidAmountKurus,
     required this.cancelReason,
+    this.fromQr = false,
   });
 
   factory OrderLine.fromRow(DbRow row) => OrderLine(
@@ -50,6 +51,7 @@ class OrderLine {
         paidQuantity: _int(row['paid_quantity']),
         paidAmountKurus: _int(row['paid_amount_kurus']),
         cancelReason: row['cancel_reason'] as String?,
+        fromQr: row['source'] == 'qr',
       );
 
   final String id;
@@ -67,6 +69,9 @@ class OrderLine {
   final int paidQuantity;
   final int paidAmountKurus;
   final String? cancelReason;
+
+  /// Müşteri QR menüden sipariş verdi (personel onayladı).
+  final bool fromQr;
 
   bool get isCancelled => status == ItemStatus.cancelled;
   int get unpaidQuantity => isCancelled ? 0 : quantity - paidQuantity;

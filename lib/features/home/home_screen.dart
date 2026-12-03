@@ -12,6 +12,7 @@ import '../../data/models.dart';
 import '../../core/widgets/dialogs.dart';
 import '../../data/providers.dart';
 import '../../data/table_calls.dart';
+import '../../core/widgets/qr_source_chip.dart';
 import '../calls/calls_sheet.dart';
 import '../auth/session.dart';
 import '../order/order_screen.dart';
@@ -100,7 +101,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 children: [
                   IconButton(
                     tooltip: 'QR istekleri',
-                    onPressed: () => showCallsSheet(context),
+                    onPressed: () => setState(() => _tab = 1),
                     icon: Badge(
                       isLabelVisible: callCount > 0,
                       label: Text('$callCount'),
@@ -126,20 +127,30 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 value: areas,
                 onRetry: () => ref.invalidate(areasProvider),
                 builder: (areaList) {
-                  final tab = _tab > areaList.length ? 0 : _tab;
+                  // Sekmeler: 0 açık masalar, 1 QR istekleri, 2.. bölümler.
+                  final tab = _tab > areaList.length + 1 ? 0 : _tab;
                   return Column(
                     children: [
                       PillTabs(
-                        labels: ['Açık masalar', for (final a in areaList) a.name],
+                        labels: [
+                          'Açık masalar',
+                          callCount > 0 ? 'QR ($callCount)' : 'QR',
+                          for (final a in areaList) a.name,
+                        ],
                         selected: tab,
                         onSelect: (i) => setState(() => _tab = i),
                       ),
                       Expanded(
-                        child: _TablesGrid(
-                          areaId: tab == 0 ? null : areaList[tab - 1].id,
-                          query: _search.text,
-                          onRefresh: _refresh,
-                        ),
+                        child: tab == 1
+                            ? RefreshIndicator(
+                                onRefresh: _refresh,
+                                child: const QrRequestsList(padding: EdgeInsets.all(AppSpacing.lg)),
+                              )
+                            : _TablesGrid(
+                                areaId: tab == 0 ? null : areaList[tab - 2].id,
+                                query: _search.text,
+                                onRefresh: _refresh,
+                              ),
                       ),
                     ],
                   );
@@ -253,6 +264,7 @@ class _TableCard extends StatelessWidget {
     final since = isOpen
         ? orders.map((o) => o.openedAt).reduce((a, b) => a.isBefore(b) ? a : b)
         : null;
+    final qrCount = orders.fold<int>(0, (sum, o) => sum + o.qrItemCount);
     final notes = [
       for (final o in orders)
         if (o.note != null && o.note!.isNotEmpty) o.note!,
@@ -343,12 +355,22 @@ class _TableCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  Text(
-                    [
-                      if (orders.length > 1) '${orders.length} adisyon',
-                      if (since != null) _elapsed(since),
-                    ].join(' · '),
-                    style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 13),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          [
+                            if (orders.length > 1) '${orders.length} adisyon',
+                            if (since != null) _elapsed(since),
+                          ].join(' · '),
+                          style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 13),
+                        ),
+                      ),
+                      if (qrCount > 0) ...[
+                        const SizedBox(width: 6),
+                        QrSourceChip(onDark: true, label: 'QR $qrCount'),
+                      ],
+                    ],
                   ),
                 ] else
                   Text(

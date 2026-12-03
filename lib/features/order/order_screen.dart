@@ -18,6 +18,8 @@ import '../../data/providers.dart';
 import '../auth/session.dart';
 import 'item_select_sheet.dart';
 import 'payment_sheet.dart';
+import '../../core/widgets/stock_badge.dart';
+import '../../core/widgets/qr_source_chip.dart';
 
 const _favorites = '__favoriler__';
 
@@ -616,10 +618,12 @@ class _Tile extends StatelessWidget {
     this.price,
     this.quantity = 0,
     this.disabled = false,
+    this.badge,
   });
 
   final String name;
   final Widget image;
+  final Widget? badge;
   final VoidCallback? onTap;
   final bool selected;
   final String? price;
@@ -657,6 +661,7 @@ class _Tile extends StatelessWidget {
                     fit: StackFit.expand,
                     children: [
                       Opacity(opacity: disabled ? 0.4 : 1, child: image),
+                      if (badge != null) Positioned(top: 6, left: 6, child: badge!),
                       if (quantity > 0)
                         Positioned(
                           top: 6,
@@ -802,9 +807,10 @@ class _MenuArea extends StatelessWidget {
                   _Tile(
                     name: item.name,
                     image: MenuImage(path: item.imagePath, name: item.name),
-                    price: item.available ? formatKurus(item.priceKurus) : 'Stokta yok',
+                    price: item.available ? formatKurus(item.priceKurus) : 'Satışta değil',
                     quantity: cart[item.id]?.quantity ?? 0,
                     disabled: !item.available,
+                    badge: item.trackStock ? StockBadge(item: item) : null,
                     onTap: onAdd == null ? null : () => onAdd!(item),
                   ),
               ]),
@@ -1210,7 +1216,15 @@ class _LineTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(line.name, style: theme.textTheme.bodyMedium?.merge(strike)),
+                  Row(
+                    children: [
+                      Flexible(child: Text(line.name, style: theme.textTheme.bodyMedium?.merge(strike))),
+                      if (line.fromQr) ...[
+                        const SizedBox(width: 6),
+                        const QrSourceChip(),
+                      ],
+                    ],
+                  ),
                   if (details.isNotEmpty)
                     Text(
                       details.join(' · '),

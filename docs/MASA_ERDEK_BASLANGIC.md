@@ -179,3 +179,9 @@ Kafe ve restoranlar için **QR menü + garson çağırma + adisyon (masa, sipari
 - Siyah-beyaz tasarım iptal. **Krem zemin #F4EDE3, kartlar #FBF7F1, toprak turuncusu vurgu #B3611F** (koyu #96501A), koyu kahve yazı #2F2A24, gri-kahve ikincil #7A6F63.
 - Ortada yuvarlak logo (Ayarlar > Yazıcılar > fiş logosu adresi; yoksa işletme baş harfleri), altında işletme ve masa adı; hap şeklinde arama; hap kategori sekmeleri (seçili turuncu dolu, kaydırınca kendiliğinden değişir); yuvarlak köşeli ürün fotoğrafları; turuncu yuvarlak + düğmesi.
 - Alt sabit çubuk: turuncu "Siparişi gör (adet) · toplam" + koyu "Garson" düğmesi. Tipografi aynı: başlık 13px/600, paragraf 12px/500.
+
+## 10l. QR sekmesi, stok, QR bilgileri (2026-12-03)
+- **Ana ekranda "QR" sekmesi** (Açık masalar'dan sonra, bekleyen sayı ile): QR'dan gelen siparişler, garson çağırma ve hesap istekleri kart kart. Sipariş **Onayla** ile doğrudan masanın adisyonuna yazılır; Reddet de var. Zil simgesi bu sekmeyi açar.
+- **QR işareti:** QR'dan gelen kalemler `order_items.source = 'qr'`; adisyonda ürün adının yanında yeşil "QR", masa kartında "QR <adet>" etiketi (`order_summaries.qr_item_count`).
+- **Stok:** ürün düzenlemede "Stok takibi" + "Stok adedi". Satışta düşer, iptalde geri gelir (tetikleyici, kısmi iptal ve bölme doğru hesaplanır). **Eksiye düşebilir, satış durmaz.** Ürün kartlarında "Stok N" (0 ve altı kırmızı). "Satışta" anahtarı ayrı kaldı (kapalıysa satılamaz).
+- **QR menü bilgileri:** Ayarlar → QR Menü → Wi-Fi adı, Wi-Fi şifresi, adres, telefon, e-posta ("İşletmeden doldur" düğmesi). Menüde logo altındaki "Wi-Fi ve iletişim" düğmesi: şifre kopyalama, Google Maps yol tarifi, arama, e-posta.

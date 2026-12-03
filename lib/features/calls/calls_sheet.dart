@@ -29,16 +29,43 @@ Future<void> showCallsSheet(BuildContext context, {String? tableId}) {
   );
 }
 
-class _CallsSheet extends ConsumerStatefulWidget {
+class _CallsSheet extends ConsumerWidget {
   const _CallsSheet({this.tableId});
 
   final String? tableId;
 
   @override
-  ConsumerState<_CallsSheet> createState() => _CallsSheetState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final count = (ref.watch(openCallsProvider).value ?? const <TableCall>[])
+        .where((c) => tableId == null || c.tableId == tableId)
+        .length;
+    return AppSheet(
+      title: Text(count == 0 ? 'Bekleyen istek yok' : 'Bekleyen istekler ($count)'),
+      content: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.6),
+        child: QrRequestsList(tableId: tableId, shrinkWrap: true),
+      ),
+      actions: [
+        OutlinedButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Kapat')),
+      ],
+    );
+  }
 }
 
-class _CallsSheetState extends ConsumerState<_CallsSheet> {
+/// Bekleyen QR istekleri listesi: ana ekrandaki "QR" sekmesi ve alttan açılan
+/// pencere aynı listeyi kullanır. Sipariş onaylanınca masanın adisyonuna yazılır.
+class QrRequestsList extends ConsumerStatefulWidget {
+  const QrRequestsList({super.key, this.tableId, this.shrinkWrap = false, this.padding = EdgeInsets.zero});
+
+  final String? tableId;
+  final bool shrinkWrap;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  ConsumerState<QrRequestsList> createState() => _QrRequestsListState();
+}
+
+class _QrRequestsListState extends ConsumerState<QrRequestsList> {
   final _busy = <String>{};
 
   Future<void> _run(String id, Future<void> Function() action, String success) async {
@@ -60,39 +87,69 @@ class _CallsSheetState extends ConsumerState<_CallsSheet> {
         .toList();
     final tables = {for (final t in ref.watch(tablesProvider).value ?? const <DiningTable>[]) t.id: t.name};
 
-    return AppSheet(
-      title: Text(calls.isEmpty ? 'Bekleyen istek yok' : 'Bekleyen istekler (${calls.length})'),
-      content: calls.isEmpty
-          ? const Padding(
-              padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
-              child: Text('Müşteriler QR menüden garson çağırınca, hesap isteyince ya da sipariş verince burada görünür.',
-                  textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
-            )
-          : ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.6),
-              child: ListView.separated(
-                shrinkWrap: true,
-                itemCount: calls.length,
-                separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
-                itemBuilder: (context, i) => _CallCard(
-                  call: calls[i],
-                  tableName: tables[calls[i].tableId] ?? 'Masa',
-                  busy: _busy.contains(calls[i].id),
-                  onDone: () => _run(calls[i].id, () => resolveCall(calls[i].id), 'İstek kapatıldı'),
-                  onAccept: () => _run(calls[i].id, () => acceptQrOrder(calls[i].id), 'Sipariş adisyona eklendi'),
-                  onReject: () => _run(calls[i].id, () => resolveCall(calls[i].id, reject: true), 'Sipariş reddedildi'),
+    if (calls.isEmpty) {
+      return ListView(
+        shrinkWrap: widget.shrinkWrap,
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: widget.padding,
+        children: const [
+          SizedBox(height: AppSpacing.xl),
+          Icon(Icons.qr_code_2_rounded, size: 48, color: AppColors.muted),
+          SizedBox(height: AppSpacing.md),
+          Text(
+            'Bekleyen QR isteği yok.\nMüşteriler QR menüden sipariş verince, garson çağırınca '
+            'ya da hesap isteyince burada görünür.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: AppColors.muted),
+          ),
+        ],
+      );
+    }
+
+    Widget card(TableCall c) => CallCard(
+          call: c,
+          tableName: tables[c.tableId] ?? 'Masa',
+          busy: _busy.contains(c.id),
+          onDone: () => _run(c.id, () => resolveCall(c.id), 'İstek kapatıldı'),
+          onAccept: () => _run(c.id, () => acceptQrOrder(c.id), '${tables[c.tableId] ?? 'Masa'} adisyonuna yazıldı'),
+          onReject: () => _run(c.id, () => resolveCall(c.id, reject: true), 'Sipariş reddedildi'),
+        );
+
+    if (widget.shrinkWrap) {
+      return ListView.separated(
+        shrinkWrap: true,
+        padding: widget.padding,
+        itemCount: calls.length,
+        separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
+        itemBuilder: (context, i) => card(calls[i]),
+      );
+    }
+    // Ana ekran sekmesi: genişse yan yana sütunlar.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = (constraints.maxWidth / 380).floor().clamp(1, 4);
+        return SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: widget.padding,
+          child: Wrap(
+            spacing: AppSpacing.md,
+            runSpacing: AppSpacing.md,
+            children: [
+              for (final c in calls)
+                SizedBox(
+                  width: (constraints.maxWidth - widget.padding.horizontal - AppSpacing.md * (columns - 1)) / columns,
+                  child: card(c),
                 ),
-              ),
-            ),
-      actions: [
-        OutlinedButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Kapat')),
-      ],
+            ],
+          ),
+        );
+      },
     );
   }
 }
 
-class _CallCard extends StatelessWidget {
-  const _CallCard({
+class CallCard extends StatelessWidget {
+  const CallCard({super.key, 
     required this.call,
     required this.tableName,
     required this.busy,
@@ -189,7 +246,7 @@ class _CallCard extends StatelessWidget {
                     style: FilledButton.styleFrom(backgroundColor: AppColors.green),
                     onPressed: busy ? null : onAccept,
                     icon: const Icon(Icons.check_rounded),
-                    label: const Text('Onayla, adisyona ekle'),
+                    label: const Text('Onayla, masaya yaz'),
                   ),
                 ),
               ],

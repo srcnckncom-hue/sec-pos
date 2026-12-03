@@ -140,6 +140,11 @@ class BusinessSettings {
     this.receiptFooter,
     this.qrOrderingEnabled = false,
     this.qrWaiterCallEnabled = false,
+    this.qrWifiName,
+    this.qrWifiPassword,
+    this.qrAddress,
+    this.qrPhone,
+    this.qrEmail,
   });
 
   factory BusinessSettings.fromRow(DbRow? row) {
@@ -157,6 +162,11 @@ class BusinessSettings {
       receiptFooter: row['receipt_footer'] as String?,
       qrOrderingEnabled: row['qr_ordering_enabled'] as bool? ?? false,
       qrWaiterCallEnabled: row['qr_waiter_call_enabled'] as bool? ?? false,
+      qrWifiName: row['qr_wifi_name'] as String?,
+      qrWifiPassword: row['qr_wifi_password'] as String?,
+      qrAddress: row['qr_address'] as String?,
+      qrPhone: row['qr_phone'] as String?,
+      qrEmail: row['qr_email'] as String?,
     );
   }
 
@@ -172,6 +182,13 @@ class BusinessSettings {
   final String? receiptFooter;
   final bool qrOrderingEnabled;
   final bool qrWaiterCallEnabled;
+
+  /// QR menüde müşteriye gösterilen bilgiler.
+  final String? qrWifiName;
+  final String? qrWifiPassword;
+  final String? qrAddress;
+  final String? qrPhone;
+  final String? qrEmail;
 }
 
 final businessSettingsProvider = FutureProvider<BusinessSettings>((ref) async {

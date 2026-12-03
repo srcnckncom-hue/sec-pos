@@ -106,7 +106,7 @@ final openOrdersProvider = FutureProvider<List<OrderSummary>>((ref) async {
   final businessId = await currentBusinessId(ref);
   final rows = await supabase
       .from('order_summaries')
-      .select('id, table_id, label, note, total_kurus, remaining_kurus, item_count, opened_at')
+      .select('id, table_id, label, note, total_kurus, remaining_kurus, item_count, qr_item_count, opened_at')
       .eq('business_id', businessId)
       .eq('status', 'open')
       .order('opened_at');

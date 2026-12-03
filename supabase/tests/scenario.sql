@@ -441,5 +441,47 @@ reset role;
   select 1/0 as test_basarisiz;
 \endif
 
+-- QR kaynağı, stok (eksiye düşer, iptalde geri gelir), QR bilgileri.
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+select bool_and(source = 'qr') as qr_kaynak from public.order_items where order_id = :'qr_order_id' \gset
+select qr_item_count = 3 as qr_ozet from public.order_summaries where id = :'qr_order_id' \gset
+update public.menu_items set track_stock = true, stock_qty = 2 where id = :'b_cay';
+select public.add_order_items(:'qr_order_id', jsonb_build_array(jsonb_build_object('menu_item_id', :'b_cay', 'quantity', 5)));
+select stock_qty = -3 as stok_eksi from public.menu_items where id = :'b_cay' \gset
+select id as stok_kalem from public.order_items where order_id = :'qr_order_id' and quantity = 5 and source = 'staff' \gset
+select public.cancel_order_item(:'stok_kalem', 2, 'test');
+select stock_qty = -1 as stok_iptal from public.menu_items where id = :'b_cay' \gset
+update public.business_settings set qr_wifi_name = 'Liman', qr_wifi_password = '12345678' where business_id = :'biz_b';
+reset role;
+set role anon;
+select public.public_menu(:'b_code', :'yeni_qr') -> 'info' ->> 'wifi_password' = '12345678' as qr_bilgi \gset
+reset role;
+\if :qr_kaynak
+\else
+  \echo 'HATA: QR kalemi işaretlenmedi'
+  select 1/0 as test_basarisiz;
+\endif
+\if :qr_ozet
+\else
+  \echo 'HATA: masa özetinde QR adedi'
+  select 1/0 as test_basarisiz;
+\endif
+\if :stok_eksi
+\else
+  \echo 'HATA: stok eksiye düşmedi'
+  select 1/0 as test_basarisiz;
+\endif
+\if :stok_iptal
+\else
+  \echo 'HATA: iptalde stok geri gelmedi'
+  select 1/0 as test_basarisiz;
+\endif
+\if :qr_bilgi
+\else
+  \echo 'HATA: QR bilgileri'
+  select 1/0 as test_basarisiz;
+\endif
+
 select action, entity from public.audit_log order by id;
 \echo 'TÜM TESTLER GEÇTİ'

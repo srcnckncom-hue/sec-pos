@@ -191,6 +191,8 @@ class MenuItem {
     required this.sortOrder,
     this.imagePath,
     this.isFavorite = false,
+    this.trackStock = false,
+    this.stockQty = 0,
   });
 
   factory MenuItem.fromRow(DbRow row) => MenuItem(
@@ -203,6 +205,8 @@ class MenuItem {
         sortOrder: _int(row['sort_order']),
         imagePath: row['image_path'] as String?,
         isFavorite: row['is_favorite'] as bool? ?? false,
+        trackStock: row['track_stock'] as bool? ?? false,
+        stockQty: _int(row['stock_qty']),
       );
 
   final String id;
@@ -214,6 +218,10 @@ class MenuItem {
   final int sortOrder;
   final String? imagePath;
   final bool isFavorite;
+
+  /// Stok takibi açıksa kalan adet (eksi olabilir; satış durmaz).
+  final bool trackStock;
+  final int stockQty;
 }
 
 class PaymentMethod {
@@ -295,6 +303,7 @@ class OrderSummary {
     required this.itemCount,
     required this.openedAt,
     this.note,
+    this.qrItemCount = 0,
   });
 
   factory OrderSummary.fromRow(DbRow row) => OrderSummary(
@@ -306,6 +315,7 @@ class OrderSummary {
         itemCount: _int(row['item_count']),
         openedAt: DateTime.parse(_str(row['opened_at'])).toLocal(),
         note: row['note'] as String?,
+        qrItemCount: _int(row['qr_item_count']),
       );
 
   final String id;
@@ -316,4 +326,7 @@ class OrderSummary {
   final int itemCount;
   final DateTime openedAt;
   final String? note;
+
+  /// QR menüden gelen (iptal edilmemiş) ürün adedi.
+  final int qrItemCount;
 }

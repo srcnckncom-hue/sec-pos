@@ -13,6 +13,7 @@ import '../../core/widgets/dialogs.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
 import '../auth/session.dart';
+import '../../core/widgets/stock_badge.dart';
 
 // Siparişin mutfağa/bara yönlendirilmesi burada sorulmaz; yazıcı ayarlarından
 // (Ayarlar > Yazıcılar > Kategoriye göre yazıcı) belirlenir.
@@ -127,6 +128,8 @@ Future<void> _editItem(
     'available': result.available,
     'is_favorite': result.isFavorite,
     'image_path': result.imagePath,
+    'track_stock': result.trackStock,
+    if (result.stockQty != null) 'stock_qty': result.stockQty,
   };
   final ok = await runAction(context, () async {
     if (item == null) {
@@ -619,6 +622,7 @@ class _ProductCard extends StatelessWidget {
                     ),
                   ),
                 ),
+                Positioned(top: 4, left: 4, child: StockBadge(item: item)),
               ],
             ),
           ),
@@ -678,7 +682,7 @@ class _ProductCard extends StatelessWidget {
                 textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
               ),
               icon: Icon(item.available ? Icons.check_circle_outline : Icons.remove_shopping_cart_outlined, size: 18),
-              label: Text(item.available ? 'Satışta' : 'Stokta yok'),
+              label: Text(item.available ? 'Satışta' : 'Satışta değil'),
             ),
           ),
         ],
@@ -718,7 +722,11 @@ class _ProductRow extends StatelessWidget {
             ],
           ],
         ),
-        subtitle: Text(item.available ? formatKurus(item.priceKurus) : '${formatKurus(item.priceKurus)} · Stokta yok'),
+        subtitle: Text([
+          formatKurus(item.priceKurus),
+          if (!item.available) 'Satışta değil',
+          if (item.trackStock) 'Stok ${item.stockQty}',
+        ].join(' · ')),
         trailing: Switch(value: item.available, onChanged: onToggle),
       ),
     );
@@ -1106,6 +1114,8 @@ class _ItemEdit {
     this.available = true,
     this.isFavorite = false,
     this.imagePath,
+    this.trackStock = false,
+    this.stockQty,
     this.delete = false,
   });
 
@@ -1116,6 +1126,11 @@ class _ItemEdit {
   final bool available;
   final bool isFavorite;
   final String? imagePath;
+  final bool trackStock;
+
+  /// Elle girilen stok adedi; null ise stok sayısı değiştirilmez
+  /// (satışlar arada stoğu düşürmüş olabilir).
+  final int? stockQty;
   final bool delete;
 }
 
@@ -1146,13 +1161,18 @@ class _ItemDialogState extends State<_ItemDialog> {
   late bool _available = widget.item?.available ?? true;
   late bool _favorite = widget.item?.isFavorite ?? false;
   late String? _imagePath = widget.item?.imagePath;
+  late bool _trackStock = widget.item?.trackStock ?? false;
+  late final _stock = TextEditingController(text: '${widget.item?.stockQty ?? 0}');
+  late final String _initialStock = _stock.text;
   String? _priceError;
+  String? _stockError;
 
   @override
   void dispose() {
     _name.dispose();
     _price.dispose();
     _description.dispose();
+    _stock.dispose();
     super.dispose();
   }
 
@@ -1164,6 +1184,12 @@ class _ItemDialogState extends State<_ItemDialog> {
       return;
     }
     if (name.isEmpty) return;
+    final stockText = _stock.text.trim();
+    final stock = int.tryParse(stockText.replaceAll('−', '-'));
+    if (_trackStock && stock == null) {
+      setState(() => _stockError = 'Stok adedini tam sayı yazın (ör. 24 ya da -3)');
+      return;
+    }
     final description = _description.text.trim();
     Navigator.of(context).pop(_ItemEdit(
       name: name,
@@ -1173,6 +1199,8 @@ class _ItemDialogState extends State<_ItemDialog> {
       available: _available,
       isFavorite: _favorite,
       imagePath: _imagePath,
+      trackStock: _trackStock,
+      stockQty: _trackStock && (widget.item == null || stockText != _initialStock || !widget.item!.trackStock) ? stock : null,
     ));
   }
 
@@ -1248,6 +1276,23 @@ class _ItemDialogState extends State<_ItemDialog> {
               value: _available,
               onChanged: (v) => setState(() => _available = v),
             ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Stok takibi'),
+              subtitle: const Text('Her satışta düşer, iptalde geri gelir. Eksiye düşse de satış devam eder.'),
+              value: _trackStock,
+              onChanged: (v) => setState(() => _trackStock = v),
+            ),
+            if (_trackStock)
+              TextField(
+                controller: _stock,
+                keyboardType: const TextInputType.numberWithOptions(signed: true),
+                decoration: InputDecoration(
+                  labelText: 'Stok adedi',
+                  helperText: 'Şu anki elinizdeki adet',
+                  errorText: _stockError,
+                ),
+              ),
           ],
         ),
       ),
