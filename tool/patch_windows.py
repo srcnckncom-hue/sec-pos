@@ -26,4 +26,4 @@ for key, value in {
 }.items():
     r = re.sub(rf'VALUE "{key}", "[^"]*"', f'VALUE "{key}", "{value}"', r)
 rc.write_text(r, encoding="utf-8")
-print("windows/ SEC POS olarak ayarlandı")
+print("windows: SEC POS ayarlari yapildi")
