@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/supabase/supabase.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_spacing.dart';
 import '../../core/widgets/async_view.dart';
 import '../../core/widgets/dialogs.dart';
 import '../../data/settings_data.dart';
@@ -63,16 +64,11 @@ class _FormState extends ConsumerState<_Form> {
   String? _orNull(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
 
   Future<void> _save() async {
-    if (_name.text.trim().length < 2) {
-      showMessage(context, 'Şirket adını yazın');
-      return;
-    }
     setState(() => _busy = true);
     final ok = await runAction(
       context,
       () async {
         await supabase.from('businesses').update({
-          'name': _name.text.trim(),
           'contact_name': _orNull(_contact),
           'closing_time': '${_label(_closing)}:00',
           'country': _country.text.trim().isEmpty ? 'Türkiye' : _country.text.trim(),
@@ -102,7 +98,16 @@ class _FormState extends ConsumerState<_Form> {
           title: 'İşletme Ayarları',
           icon: Icons.apartment_rounded,
           children: [
-            LabeledField(label: 'Şirket Adı', controller: _name),
+            // Şirket adını yalnız SEC POS yönetimi (admin paneli) değiştirir.
+            LabeledField(label: 'Şirket Adı', controller: _name, enabled: false),
+            Transform.translate(
+              offset: const Offset(0, -AppSpacing.sm),
+              child: const Text(
+                'Şirket adını değiştirmek için SEC POS ile iletişime geçin.',
+                style: TextStyle(color: AppColors.muted, fontSize: 12),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
             LabeledField(label: 'Yetkili Adı', controller: _contact),
             PickerField<String>(
               label: 'Para Birimi',

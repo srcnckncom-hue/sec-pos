@@ -80,9 +80,8 @@ class AdminScreen extends ConsumerWidget {
   }
 
   Future<void> _actions(BuildContext context, WidgetRef ref, AdminBusiness business) async {
-    final action = await showModalBottomSheet<String>(
+    final action = await showAppSheet<String>(
       context: context,
-      showDragHandle: true,
       builder: (context) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -92,6 +91,11 @@ class AdminScreen extends ConsumerWidget {
               subtitle: Text('Kod: ${business.code} · ${business.statusLabel}'),
             ),
             const Divider(height: 1),
+            ListTile(
+              leading: const Icon(Icons.edit_outlined),
+              title: const Text('Şirket adını değiştir'),
+              onTap: () => Navigator.of(context).pop('rename'),
+            ),
             for (final owner in business.owners)
               ListTile(
                 leading: const Icon(Icons.key_outlined),
@@ -117,6 +121,25 @@ class AdminScreen extends ConsumerWidget {
       ),
     );
     if (action == null || !context.mounted) return;
+
+    if (action == 'rename') {
+      final name = await nameDialog(
+        context,
+        title: 'Şirket adı',
+        label: 'Şirket adı',
+        initial: business.name,
+      );
+      if (name == null || name.trim().isEmpty || !context.mounted) return;
+      final ok = await runAction(
+        context,
+        () async {
+          await supabase.rpc('admin_rename_business', params: {'p_business_id': business.id, 'p_name': name.trim()});
+        },
+        success: 'Şirket adı değiştirildi',
+      );
+      if (ok) ref.invalidate(adminBusinessesProvider);
+      return;
+    }
 
     if (action.startsWith('password:')) {
       final username = action.substring('password:'.length);

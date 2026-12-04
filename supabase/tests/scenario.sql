@@ -505,5 +505,56 @@ reset role;
   select 1/0 as test_basarisiz;
 \endif
 
+-- Kalem düzeltme: adet artır / azalt (azalış iptal olur), fiyat değiştir;
+-- sepette özel fiyat; şirket adını patron değiştiremez, admin değiştirir.
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+select id as duz_kalem from public.order_items where order_id = :'qr_order_id' and extra_kurus = 500 \gset
+select public.update_order_item(:'duz_kalem', 4, 4000);
+select quantity = 4 and unit_price_kurus = 4000 as duz1 from public.order_items where id = :'duz_kalem' \gset
+select public.update_order_item(:'duz_kalem', 3);
+select quantity = 3 as duz2 from public.order_items where id = :'duz_kalem' \gset
+select count(*) = 1 as duz_iptal from public.order_items where order_id = :'qr_order_id' and status = 'cancelled' and cancel_reason = 'Adet düzeltildi' \gset
+select public.add_order_items(:'qr_order_id', jsonb_build_array(jsonb_build_object('menu_item_id', :'b_cay', 'quantity', 1, 'unit_price_kurus', 1000, 'note', 'ozel')));
+select unit_price_kurus = 1000 as ozel_fiyat from public.order_items where order_id = :'qr_order_id' and note = 'ozel' \gset
+set x.biz_b = :'biz_b';
+do $t$
+declare ok boolean;
+begin
+  begin update public.businesses set name = 'Yeni Ad' where id = current_setting('x.biz_b')::uuid; ok := false;
+  exception when insufficient_privilege then ok := true; end;
+  if not ok then raise exception 'HATA: patron şirket adını değiştirdi'; end if;
+end
+$t$;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+select public.admin_rename_business(:'biz_b', 'Admin Verdi');
+reset role;
+select name = 'Admin Verdi' as admin_ad from public.businesses where id = :'biz_b' \gset
+\if :duz1
+\else
+  \echo 'HATA: adet/fiyat düzeltme'
+  select 1/0 as test_basarisiz;
+\endif
+\if :duz2
+\else
+  \echo 'HATA: adet azaltma'
+  select 1/0 as test_basarisiz;
+\endif
+\if :duz_iptal
+\else
+  \echo 'HATA: azaltma iptal olarak yazılmadı'
+  select 1/0 as test_basarisiz;
+\endif
+\if :ozel_fiyat
+\else
+  \echo 'HATA: sepette özel fiyat'
+  select 1/0 as test_basarisiz;
+\endif
+\if :admin_ad
+\else
+  \echo 'HATA: admin şirket adı'
+  select 1/0 as test_basarisiz;
+\endif
+
 select action, entity from public.audit_log order by id;
 \echo 'TÜM TESTLER GEÇTİ'

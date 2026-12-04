@@ -14,6 +14,7 @@ bool useCenteredDialogs(BuildContext context) => MediaQuery.sizeOf(context).widt
 Future<T?> showAppSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
+  double maxWidth = 560,
 }) {
   if (useCenteredDialogs(context)) {
     return showDialog<T>(
@@ -26,7 +27,7 @@ Future<T?> showAppSheet<T>({
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         clipBehavior: Clip.antiAlias,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560),
+          constraints: BoxConstraints(maxWidth: maxWidth),
           child: Padding(
             padding: const EdgeInsets.only(top: AppSpacing.lg),
             child: builder(dialogContext),

@@ -112,14 +112,51 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
     });
   }
 
+  bool get _canEditPrice => ref.read(staffSessionProvider).value?.canTakePayment ?? false;
+
   Future<void> _editCart(CartLine line) async {
-    final saved = await showCartLineEditor(context, line);
+    final saved = await showCartLineEditor(context, line, canEditPrice: _canEditPrice);
     if (saved && mounted) setState(() {});
   }
 
   Future<void> _cartQuantity(CartLine line) async {
     final value = await showQuantityPad(context, title: line.item.name, initial: line.quantity);
     if (value != null && mounted) setState(() => line.quantity = value);
+  }
+
+  Future<void> _cartPrice(CartLine line) async {
+    if (!_canEditPrice) return;
+    final value = await showPricePad(
+      context,
+      title: line.item.name,
+      initialKurus: line.customPriceKurus ?? line.item.priceKurus,
+    );
+    if (value != null && mounted) {
+      setState(() => line.customPriceKurus = value == line.item.priceKurus ? null : value);
+    }
+  }
+
+  /// Gönderilmiş kalemin adedi (tuş takımı). Azaltma iptal olarak kaydedilir.
+  Future<void> _lineQuantity(OrderLine line) async {
+    if (line.isCancelled) return;
+    final value = await showQuantityPad(context, title: line.name, initial: line.quantity);
+    if (value == null || value == line.quantity || !mounted) return;
+    await _run(() => updateOrderItem(line.id, value), success: '${line.name}: $value adet');
+  }
+
+  /// Gönderilmiş kalemin birim fiyatı (tuş takımı; patron/kasa, ödenmemiş kalem).
+  Future<void> _linePrice(OrderLine line) async {
+    if (line.isCancelled || !_canEditPrice) return;
+    if (line.paidQuantity > 0) {
+      showMessage(context, 'Ödemesi alınmış kalemin fiyatı değiştirilemez');
+      return;
+    }
+    final value = await showPricePad(context, title: line.name, initialKurus: line.unitPriceKurus);
+    if (value == null || value == line.unitPriceKurus || !mounted) return;
+    await _run(
+      () => updateOrderItem(line.id, line.quantity, unitPriceKurus: value),
+      success: '${line.name}: ${formatKurus(value)}',
+    );
   }
 
   // ------------------------------------------------- işaretli kalemler
@@ -292,10 +329,8 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
   }
 
   Future<void> _move(TableOrder order) async {
-    final target = await showModalBottomSheet<DiningTable>(
+    final target = await showAppSheet<DiningTable>(
       context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
       builder: (_) => _MoveTableSheet(currentTableId: _tableId),
     );
     if (target == null || !mounted) return;
@@ -330,9 +365,8 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
   Future<void> _more(TableOrder? order, StaffSession session) async {
     final hasOrder = order?.hasItems ?? false;
     final remaining = order?.remainingKurus ?? 0;
-    final action = await showModalBottomSheet<String>(
+    final action = await showAppSheet<String>(
       context: context,
-      showDragHandle: true,
       builder: (context) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -390,9 +424,8 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
     if (line.isCancelled) return;
     final canManage = session.canTakePayment;
     final paid = line.paidQuantity > 0;
-    final action = await showModalBottomSheet<_LineAction>(
+    final action = await showAppSheet<_LineAction>(
       context: context,
-      showDragHandle: true,
       builder: (context) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -402,6 +435,19 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
               subtitle: Text(line.status.label),
             ),
             const Divider(height: 1),
+            ListTile(
+              leading: const Icon(Icons.dialpad_rounded),
+              title: const Text('Adet değiştir'),
+              subtitle: Text('Şu an ${line.quantity} adet'),
+              onTap: () => Navigator.of(context).pop(_LineAction.quantity),
+            ),
+            if (canManage && !paid)
+              ListTile(
+                leading: const Icon(Icons.sell_outlined),
+                title: const Text('Fiyat değiştir'),
+                subtitle: Text('Birim fiyat ${formatKurus(line.unitPriceKurus)}'),
+                onTap: () => Navigator.of(context).pop(_LineAction.price),
+              ),
             if (line.status != ItemStatus.served)
               ListTile(
                 leading: const Icon(Icons.room_service_outlined),
@@ -432,6 +478,10 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
     );
     if (action == null || !mounted) return;
     switch (action) {
+      case _LineAction.quantity:
+        await _lineQuantity(line);
+      case _LineAction.price:
+        await _linePrice(line);
       case _LineAction.served:
         await _run(() => setItemStatus(line.id, ItemStatus.served));
       case _LineAction.complimentary:
@@ -504,6 +554,9 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
       onCartChange: _changeCart,
       onCartEdit: _editCart,
       onCartQuantity: _cartQuantity,
+      onCartPrice: _cartPrice,
+      onLineQuantity: _lineQuantity,
+      onLinePrice: _linePrice,
       checked: _checked,
       onToggleCheck: _toggleCheck,
       onClearChecked: () => setState(_checked.clear),
@@ -607,7 +660,7 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
   }
 }
 
-enum _LineAction { served, cancel, complimentary, discount }
+enum _LineAction { quantity, price, served, cancel, complimentary, discount }
 
 String _tableBadge(String name) {
   final words = name.trim().split(RegExp(r'\s+'));
@@ -906,6 +959,9 @@ class _OrderPanel extends StatelessWidget {
     required this.onCartChange,
     required this.onCartEdit,
     required this.onCartQuantity,
+    required this.onCartPrice,
+    required this.onLineQuantity,
+    required this.onLinePrice,
     required this.checked,
     required this.onToggleCheck,
     required this.onClearChecked,
@@ -934,6 +990,9 @@ class _OrderPanel extends StatelessWidget {
   final void Function(CartLine line, int delta) onCartChange;
   final ValueChanged<CartLine> onCartEdit;
   final ValueChanged<CartLine> onCartQuantity;
+  final ValueChanged<CartLine> onCartPrice;
+  final ValueChanged<OrderLine> onLineQuantity;
+  final ValueChanged<OrderLine> onLinePrice;
   final Set<String> checked;
   final ValueChanged<OrderLine> onToggleCheck;
   final VoidCallback onClearChecked;
@@ -991,7 +1050,13 @@ class _OrderPanel extends StatelessWidget {
               count: cartCount,
               children: [
                 for (final line in cart)
-                  _CartTile(line: line, onChange: onCartChange, onEdit: onCartEdit, onQuantity: onCartQuantity),
+                  _CartTile(
+                    line: line,
+                    onChange: onCartChange,
+                    onEdit: onCartEdit,
+                    onQuantity: onCartQuantity,
+                    onPrice: session.canTakePayment ? onCartPrice : null,
+                  ),
               ],
             ),
           for (final line in active)
@@ -1000,6 +1065,8 @@ class _OrderPanel extends StatelessWidget {
               onTap: () => onLineTap(line),
               checked: checked.contains(line.id),
               onCheck: line.unpaidQuantity > 0 ? () => onToggleCheck(line) : null,
+              onQuantity: () => onLineQuantity(line),
+              onPrice: session.canTakePayment && line.paidQuantity == 0 ? () => onLinePrice(line) : null,
             ),
           for (final line in cancelled) _LineTile(line: line, onTap: null),
         ],
@@ -1260,17 +1327,26 @@ class _CartBox extends StatelessWidget {
 }
 
 class _CartTile extends StatelessWidget {
-  const _CartTile({required this.line, required this.onChange, required this.onEdit, required this.onQuantity});
+  const _CartTile({
+    required this.line,
+    required this.onChange,
+    required this.onEdit,
+    required this.onQuantity,
+    required this.onPrice,
+  });
 
   final CartLine line;
   final void Function(CartLine line, int delta) onChange;
   final ValueChanged<CartLine> onEdit;
   final ValueChanged<CartLine> onQuantity;
 
+  /// Null: fiyat değiştirme yetkisi yok.
+  final ValueChanged<CartLine>? onPrice;
+
   @override
   Widget build(BuildContext context) {
     final extras = [
-      '${formatKurus(line.unitKurus)} / Adet',
+      '${formatKurus(line.unitKurus)} / Adet${line.customPriceKurus != null ? ' (özel)' : ''}',
       if (line.extraKurus > 0) '+${formatKurus(line.extraKurus)} ekstra',
       if (line.note != null && line.note!.isNotEmpty) 'Not: ${line.note}',
     ];
@@ -1292,7 +1368,7 @@ class _CartTile extends StatelessWidget {
                   Text(line.item.name.toUpperCase(),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15, height: 1.15)),
+                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13, height: 1.2)),
                   Text(extras.join(' · '),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
@@ -1318,12 +1394,22 @@ class _CartTile extends StatelessWidget {
               ],
             ),
           ),
-          SizedBox(
-            width: 86,
-            child: Text(
-              formatKurus(line.totalKurus),
-              textAlign: TextAlign.end,
-              style: const TextStyle(color: AppColors.primaryDeep, fontWeight: FontWeight.w800, fontSize: 15),
+          InkWell(
+            onTap: onPrice == null ? null : () => onPrice!(line),
+            borderRadius: BorderRadius.circular(8),
+            child: SizedBox(
+              width: 86,
+              child: Text(
+                formatKurus(line.totalKurus),
+                textAlign: TextAlign.end,
+                style: TextStyle(
+                  color: AppColors.primaryDeep,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 14,
+                  decoration: onPrice == null ? null : TextDecoration.underline,
+                  decorationStyle: TextDecorationStyle.dotted,
+                ),
+              ),
             ),
           ),
           IconButton(
@@ -1423,7 +1509,14 @@ class _CheckedBar extends StatelessWidget {
 }
 
 class _LineTile extends StatelessWidget {
-  const _LineTile({required this.line, required this.onTap, this.checked = false, this.onCheck});
+  const _LineTile({
+    required this.line,
+    required this.onTap,
+    this.checked = false,
+    this.onCheck,
+    this.onQuantity,
+    this.onPrice,
+  });
 
   final OrderLine line;
   final VoidCallback? onTap;
@@ -1432,84 +1525,136 @@ class _LineTile extends StatelessWidget {
   /// Null ise seçilemez (iptal ya da tamamen ödenmiş).
   final VoidCallback? onCheck;
 
+  /// Adet tuş takımı (null: değiştirilemez).
+  final VoidCallback? onQuantity;
+
+  /// Fiyat tuş takımı (null: yetki yok ya da ödenmiş).
+  final VoidCallback? onPrice;
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final status = context.statusColors;
     final cancelled = line.isCancelled;
     final details = <String>[
-      if (line.note != null) 'Not: ${line.note}',
+      '${formatKurus(line.unitPriceKurus)} / Adet',
       if (!cancelled) line.status.label,
+      if (line.note != null) 'Not: ${line.note}',
       if (line.isComplimentary) 'İkram',
       if (line.discountKurus > 0) 'İndirim ${formatKurus(line.discountKurus)}',
       if (line.isFullyPaid) 'Ödendi' else if (line.paidQuantity > 0) '${line.paidQuantity} adet ödendi',
       if (cancelled) 'İptal${line.cancelReason == null ? '' : ': ${line.cancelReason}'}',
     ];
-    final strike = cancelled
-        ? TextStyle(color: theme.disabledColor, decoration: TextDecoration.lineThrough)
-        : null;
+    final muted = cancelled ? AppColors.muted : null;
+    final strike = cancelled ? TextDecoration.lineThrough : null;
 
-    return InkWell(
-      onTap: onTap,
-      child: Container(
-        color: checked ? AppColors.primary.withValues(alpha: 0.08) : null,
-        padding: const EdgeInsets.fromLTRB(2, 2, AppSpacing.md, 2),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 40,
-              child: onCheck == null && cancelled
-                  ? null
-                  : Checkbox(
-                      value: checked,
-                      onChanged: onCheck == null ? null : (_) => onCheck!(),
-                    ),
-            ),
-            SizedBox(
-              width: 34,
-              child: Text('${line.quantity}×', style: theme.textTheme.titleSmall?.merge(strike)),
-            ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Flexible(child: Text(line.name, style: theme.textTheme.bodyMedium?.merge(strike))),
-                      if (line.fromQr) ...[
-                        const SizedBox(width: 6),
-                        const QrSourceChip(),
+    return Container(
+      margin: const EdgeInsets.fromLTRB(AppSpacing.sm, 0, AppSpacing.sm, 6),
+      decoration: BoxDecoration(
+        color: checked ? AppColors.primary.withValues(alpha: 0.08) : Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: checked ? AppColors.primary.withValues(alpha: 0.5) : AppColors.border),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(0, 4, 4, 4),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 40,
+                child: cancelled
+                    ? null
+                    : Checkbox(
+                        value: checked,
+                        onChanged: onCheck == null ? null : (_) => onCheck!(),
+                      ),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            line.name.toUpperCase(),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13,
+                              height: 1.2,
+                              color: muted,
+                              decoration: strike,
+                            ),
+                          ),
+                        ),
+                        if (line.fromQr) ...[
+                          const SizedBox(width: 6),
+                          const QrSourceChip(),
+                        ],
                       ],
-                    ],
-                  ),
-                  if (details.isNotEmpty)
+                    ),
                     Text(
                       details.join(' · '),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: line.isFullyPaid
-                            ? status.empty
-                            : line.status == ItemStatus.ready
-                                ? status.empty
-                                : theme.colorScheme.outline,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: line.isFullyPaid || line.status == ItemStatus.ready ? status.empty : AppColors.muted,
                       ),
                     ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            Text(
-              formatKurus(line.lineTotalKurus),
-              style: theme.textTheme.bodyMedium
-                  ?.copyWith(fontWeight: FontWeight.w600, fontFeatures: const [FontFeature.tabularFigures()])
-                  .merge(strike),
-            ),
-          ],
+              if (!cancelled)
+                Material(
+                  color: const Color(0xFFF1F2F5),
+                  borderRadius: BorderRadius.circular(10),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: onQuantity,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      child: Text('${line.quantity}', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                    ),
+                  ),
+                )
+              else
+                Text('${line.quantity}', style: const TextStyle(color: AppColors.muted)),
+              InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: onPrice,
+                child: SizedBox(
+                  width: 84,
+                  child: Text(
+                    formatKurus(line.lineTotalKurus),
+                    textAlign: TextAlign.end,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 14,
+                      color: cancelled ? AppColors.muted : AppColors.ink,
+                      decoration: strike ?? (onPrice == null ? null : TextDecoration.underline),
+                      decorationStyle: TextDecorationStyle.dotted,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: 'İşlemler',
+                visualDensity: VisualDensity.compact,
+                onPressed: onTap,
+                icon: const Icon(Icons.edit_note_rounded, color: AppColors.muted),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
-
-// ----------------------------------------------------------- yardımcılar
 
 class _MoveTableSheet extends ConsumerWidget {
   const _MoveTableSheet({required this.currentTableId});

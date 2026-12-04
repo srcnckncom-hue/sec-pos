@@ -19,7 +19,8 @@ import '../management/staff_screen.dart';
 /// Sol menü > Ayarlar: alttan açılan ızgara. Henüz yapılmamış bölümler
 /// "Yakında" olarak görünür.
 Future<void> showSettingsSheet(BuildContext context) {
-  return showAppSheet<void>(context: context, builder: (_) => const _SettingsSheet());
+  // Bilgisayarda geniş pencere: yan yana 7 kutu.
+  return showAppSheet<void>(context: context, maxWidth: 1120, builder: (_) => const _SettingsSheet());
 }
 
 class _Item {
@@ -87,7 +88,7 @@ class _SettingsSheet extends ConsumerWidget {
                 Expanded(
                   child: Text(
                     'Ayarlar',
-                    style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+                    style: theme.textTheme.titleMedium?.copyWith(fontSize: 17, fontWeight: FontWeight.w600),
                   ),
                 ),
                 SheetCloseButton(onPressed: () => Navigator.of(context).pop()),
@@ -98,12 +99,19 @@ class _SettingsSheet extends ConsumerWidget {
             child: GridView.builder(
               shrinkWrap: true,
               padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 0, AppSpacing.lg, AppSpacing.xl),
-              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent: 180,
-                mainAxisSpacing: AppSpacing.md,
-                crossAxisSpacing: AppSpacing.md,
-                childAspectRatio: 0.95,
-              ),
+              gridDelegate: useCenteredDialogs(context)
+                  ? const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 7,
+                      mainAxisSpacing: AppSpacing.md,
+                      crossAxisSpacing: AppSpacing.md,
+                      childAspectRatio: 1,
+                    )
+                  : const SliverGridDelegateWithMaxCrossAxisExtent(
+                      maxCrossAxisExtent: 160,
+                      mainAxisSpacing: AppSpacing.md,
+                      crossAxisSpacing: AppSpacing.md,
+                      childAspectRatio: 0.95,
+                    ),
               itemCount: _items.length,
               itemBuilder: (context, index) => _Tile(item: _items[index]),
             ),
@@ -155,8 +163,8 @@ class _TileState extends ConsumerState<_Tile> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
-              width: 60,
-              height: 60,
+              width: 52,
+              height: 52,
               decoration: BoxDecoration(
                 color: active ? null : AppColors.chip,
                 gradient: active ? AppColors.orangeGradient : null,
@@ -165,7 +173,7 @@ class _TileState extends ConsumerState<_Tile> {
               ),
               child: Icon(
                 item.icon,
-                size: 30,
+                size: 26,
                 color: active
                     ? Colors.white
                     : item.danger
@@ -173,21 +181,21 @@ class _TileState extends ConsumerState<_Tile> {
                         : (enabled ? AppColors.ink : AppColors.muted),
               ),
             ),
-            const SizedBox(height: AppSpacing.md),
+            const SizedBox(height: AppSpacing.sm),
             Text(
               item.label,
               textAlign: TextAlign.center,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 15,
+                fontSize: 13,
                 height: 1.15,
                 color: active
                     ? AppColors.primaryDeep
                     : item.danger
                         ? AppColors.red
                         : (enabled ? AppColors.ink : AppColors.muted),
-                fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                fontWeight: FontWeight.w500,
               ),
             ),
             if (!enabled)

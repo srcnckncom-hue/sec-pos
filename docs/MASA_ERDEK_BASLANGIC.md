@@ -220,3 +220,11 @@ Kafe ve restoranlar için **QR menü + garson çağırma + adisyon (masa, sipari
 ## 10r. Bilgisayarda ortada pencere, daha sade başlıklar (2026-12-04)
 - `showAppSheet`: ekran ≥900 px (Windows programı, yatay tablet) ise pencere **ortada modal** (en çok 560 px, yuvarlak köşe); telefonda alttan.
 - Başlıklar küçültüldü ve inceltildi: pencere/üst çubuk başlığı 17 px, ayar bölüm başlıkları 15 px, sayfa başlığı 17 px; kalınlık 600. Poppins'te 600 ağırlığı Medium dosyasıyla eşlendi (Bold yalnız tutarlar gibi 700+ yerlerde). Tema yazı ölçüleri de küçültüldü.
+
+## 10s. Kalem düzeltme, özel fiyat, şirket adı, sade yazılar (2026-12-04)
+- **Sol menü yazıları** 13 px / 500. **Ayarlar penceresi** bilgisayarda geniş (en çok 1120 px), yan yana 7 kutu; kutu yazıları 13 px.
+- **Şirket adı** yalnız SEC POS yönetimi: İşletme Ayarları'nda salt okunur; veritabanında `businesses_name_guard` tetikleyicisi (oturum açmış kullanıcı platform admin değilse ad değişmez); admin panelinde "Şirket adını değiştir" (`admin_rename_business`).
+- **Hesabı Kapat** penceresi sadeleşti: kalan tutar 28 px / 600, diğer yazılar 13–15 px.
+- **Gönderilmiş kalemler** (masaya tekrar girişte): kart görünümü; başta seçim kutusu, ad, "fiyat / Adet", adet kutusu (dokununca adet tuş takımı), satır toplamı (dokununca fiyat tuş takımı; patron/kasa, ödenmemiş kalem), işlemler. Sunucu: `update_order_item(p_item_id, p_quantity, p_unit_price_kurus)`; adet artışı tüm satış personeli, azalış "Adet düzeltildi" sebebiyle iptal kaydı (patron/kasa), fiyat değişimi denetim kaydına yazılır.
+- **Sepette özel fiyat:** satır toplamına ya da düzenleme penceresindeki fiyata dokununca fiyat tuş takımı (virgüllü); `add_order_items` p_items.unit_price_kurus (patron/kasa; `custom_price` denetim kaydı).
+- Tuş takımı ortak: `showQuantityPad`, `showPricePad`. Tüm açılır pencereler (masa taşı, kalem seç, işlemler, admin) bilgisayarda ortada.

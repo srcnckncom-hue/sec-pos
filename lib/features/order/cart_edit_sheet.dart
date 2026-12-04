@@ -7,31 +7,59 @@ import '../../core/theme/app_spacing.dart';
 import '../../core/widgets/dialogs.dart';
 import '../../data/order_models.dart';
 
-/// Adet tuş takımı (alttan açılır): "CORONA - Adet". Seçilen adedi döndürür.
-Future<int?> showQuantityPad(BuildContext context, {required String title, int initial = 0, int max = 999}) {
-  return showAppSheet<int>(
+/// Adet tuş takımı (telefonda alttan, bilgisayarda ortada): "CORONA - Adet".
+Future<int?> showQuantityPad(BuildContext context, {required String title, int initial = 0, int max = 999}) async {
+  final text = await showAppSheet<String>(
     context: context,
-    builder: (context) => _QuantityPad(title: title, initial: initial, max: max),
+    builder: (context) => _NumberPad(title: '$title - Adet', initial: '$initial', decimal: false, max: max),
   );
+  final value = int.tryParse(text ?? '');
+  return value == null || value <= 0 ? null : value;
 }
 
-class _QuantityPad extends StatefulWidget {
-  const _QuantityPad({required this.title, required this.initial, required this.max});
+/// Fiyat tuş takımı (virgüllü): "CORONA - Fiyat". Kuruş döndürür.
+Future<int?> showPricePad(BuildContext context, {required String title, required int initialKurus}) async {
+  final text = await showAppSheet<String>(
+    context: context,
+    builder: (context) => _NumberPad(
+      title: '$title - Fiyat',
+      initial: kurusToInput(initialKurus),
+      decimal: true,
+      max: 1000000,
+      suffix: ' ₺',
+    ),
+  );
+  if (text == null) return null;
+  return parseKurus(text);
+}
+
+class _NumberPad extends StatefulWidget {
+  const _NumberPad({
+    required this.title,
+    required this.initial,
+    required this.decimal,
+    required this.max,
+    this.suffix = '',
+  });
 
   final String title;
-  final int initial;
+  final String initial;
+  final bool decimal;
   final int max;
+  final String suffix;
 
   @override
-  State<_QuantityPad> createState() => _QuantityPadState();
+  State<_NumberPad> createState() => _NumberPadState();
 }
 
-class _QuantityPadState extends State<_QuantityPad> {
+class _NumberPadState extends State<_NumberPad> {
   // İlk tuşta eski değerin yerine yazılır.
   String _text = '';
   bool _fresh = true;
 
-  String get _shown => _text.isEmpty ? (_fresh ? '${widget.initial}' : '0') : _text;
+  String get _shown => _fresh ? widget.initial : (_text.isEmpty ? '0' : _text);
+
+  double? get _value => double.tryParse(_shown.replaceAll('.', '').replaceAll(',', '.'));
 
   void _press(String key) {
     setState(() {
@@ -39,67 +67,78 @@ class _QuantityPadState extends State<_QuantityPad> {
         _text = '';
         _fresh = false;
       }
-      final next = (_text + key).replaceFirst(RegExp(r'^0+'), '');
-      if (next.isEmpty) {
-        _text = '';
-      } else if ((int.tryParse(next) ?? widget.max + 1) <= widget.max) {
-        _text = next;
+      if (key == ',') {
+        if (!widget.decimal || _text.contains(',')) return;
+        _text = _text.isEmpty ? '0,' : '$_text,';
+        return;
       }
+      if (_text.contains(',') && _text.split(',')[1].length + key.length > 2) return;
+      var next = _text + key;
+      if (!next.contains(',')) next = next.replaceFirst(RegExp(r'^0+(?=\d)'), '');
+      if (next.replaceAll('0', '').isEmpty && !next.contains(',')) next = '0';
+      final v = double.tryParse(next.replaceAll(',', '.'));
+      if (v != null && v <= widget.max) _text = next;
     });
   }
 
   void _delete() => setState(() {
-        _fresh = false;
+        if (_fresh) {
+          _fresh = false;
+          _text = widget.initial;
+        }
         if (_text.isNotEmpty) _text = _text.substring(0, _text.length - 1);
       });
 
   @override
   Widget build(BuildContext context) {
-    final value = int.tryParse(_shown) ?? 0;
+    final value = _value ?? 0;
+    final ok = widget.decimal ? value >= 0 : value > 0;
     Widget key(String label) => Expanded(
           child: Padding(
             padding: const EdgeInsets.all(5),
             child: SizedBox(
-              height: 64,
-              child: OutlinedButton(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.ink,
-                  side: const BorderSide(color: Color(0xFF8E97A3)),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                ),
-                onPressed: () => _press(label),
-                child: Text(label, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w600)),
-              ),
+              height: 60,
+              child: label.isEmpty
+                  ? null
+                  : OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.ink,
+                        side: const BorderSide(color: Color(0xFF8E97A3)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      ),
+                      onPressed: () => _press(label),
+                      child: Text(label, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w500)),
+                    ),
             ),
           ),
         );
 
     return AppSheet(
-      title: Text('${widget.title} - Adet'),
+      title: Text(widget.title),
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
-            height: 76,
+            height: 68,
             alignment: Alignment.centerRight,
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
             decoration: BoxDecoration(
               color: const Color(0xFFF1F2F5),
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(16),
               border: Border.all(color: AppColors.border),
             ),
             child: Text(
-              _shown,
+              '$_shown${widget.suffix}',
               style: TextStyle(
-                fontSize: 40,
-                fontWeight: FontWeight.w700,
+                fontSize: 30,
+                fontWeight: FontWeight.w600,
                 color: _fresh ? AppColors.muted : AppColors.ink,
               ),
             ),
           ),
           const SizedBox(height: AppSpacing.md),
           SizedBox(
-            height: 50,
+            height: 46,
             child: OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
                 foregroundColor: AppColors.red,
@@ -109,7 +148,7 @@ class _QuantityPadState extends State<_QuantityPad> {
               ),
               onPressed: _delete,
               icon: const Icon(Icons.backspace_rounded),
-              label: const Text('Sil', style: TextStyle(fontWeight: FontWeight.w700)),
+              label: const Text('Sil'),
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
@@ -119,13 +158,13 @@ class _QuantityPadState extends State<_QuantityPad> {
             ['7', '8', '9'],
           ])
             Row(children: [for (final k in row) key(k)]),
-          Row(children: [key('00'), key('0'), const Expanded(child: SizedBox())]),
+          Row(children: [key('00'), key('0'), key(widget.decimal ? ',' : '')]),
         ],
       ),
       actions: [
         OutlinedButton(onPressed: () => Navigator.of(context).pop(), child: const Text('İptal')),
         FilledButton(
-          onPressed: value <= 0 ? null : () => Navigator.of(context).pop(value),
+          onPressed: ok ? () => Navigator.of(context).pop(_shown) : null,
           child: const Text('Tamam'),
         ),
       ],
@@ -135,18 +174,19 @@ class _QuantityPadState extends State<_QuantityPad> {
 
 /// Sepetteki ürünü düzenleme: adet, hızlı adet, sipariş notu, ekstra ücret.
 /// Kaydet ile [line] güncellenir ve true döner.
-Future<bool> showCartLineEditor(BuildContext context, CartLine line) async {
+Future<bool> showCartLineEditor(BuildContext context, CartLine line, {bool canEditPrice = false}) async {
   final saved = await showAppSheet<bool>(
     context: context,
-    builder: (context) => _CartLineEditor(line: line),
+    builder: (context) => _CartLineEditor(line: line, canEditPrice: canEditPrice),
   );
   return saved ?? false;
 }
 
 class _CartLineEditor extends StatefulWidget {
-  const _CartLineEditor({required this.line});
+  const _CartLineEditor({required this.line, required this.canEditPrice});
 
   final CartLine line;
+  final bool canEditPrice;
 
   @override
   State<_CartLineEditor> createState() => _CartLineEditorState();
@@ -154,6 +194,7 @@ class _CartLineEditor extends StatefulWidget {
 
 class _CartLineEditorState extends State<_CartLineEditor> {
   late int _quantity = widget.line.quantity;
+  late int? _customPrice = widget.line.customPriceKurus;
   late final _note = TextEditingController(text: widget.line.note ?? '');
   late final _extra = TextEditingController(
     text: widget.line.extraKurus > 0 ? kurusToInput(widget.line.extraKurus) : '',
@@ -161,7 +202,15 @@ class _CartLineEditorState extends State<_CartLineEditor> {
   String? _extraError;
 
   int get _extraKurus => _extra.text.trim().isEmpty ? 0 : (parseKurus(_extra.text) ?? -1);
-  int get _total => (widget.line.item.priceKurus + (_extraKurus < 0 ? 0 : _extraKurus)) * _quantity;
+  int get _base => _customPrice ?? widget.line.item.priceKurus;
+  int get _total => (_base + (_extraKurus < 0 ? 0 : _extraKurus)) * _quantity;
+
+  Future<void> _pricePad() async {
+    final value = await showPricePad(context, title: widget.line.item.name, initialKurus: _base);
+    if (value != null && mounted) {
+      setState(() => _customPrice = value == widget.line.item.priceKurus ? null : value);
+    }
+  }
 
   @override
   void dispose() {
@@ -184,7 +233,8 @@ class _CartLineEditorState extends State<_CartLineEditor> {
     widget.line
       ..quantity = _quantity
       ..note = _note.text.trim().isEmpty ? null : _note.text.trim()
-      ..extraKurus = extra;
+      ..extraKurus = extra
+      ..customPriceKurus = _customPrice;
     Navigator.of(context).pop(true);
   }
 
@@ -204,10 +254,20 @@ class _CartLineEditorState extends State<_CartLineEditor> {
           const SizedBox(height: AppSpacing.md),
           Text(item.name,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, height: 1.1)),
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600, height: 1.1)),
           const SizedBox(height: 4),
-          Text('Fiyat ${formatKurus(item.priceKurus)}',
-              textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted, fontSize: 15)),
+          Center(
+            child: TextButton.icon(
+              onPressed: widget.canEditPrice ? _pricePad : null,
+              icon: Icon(widget.canEditPrice ? Icons.edit_rounded : Icons.sell_outlined, size: 16),
+              label: Text(
+                _customPrice == null
+                    ? 'Fiyat ${formatKurus(item.priceKurus)}'
+                    : 'Fiyat ${formatKurus(_customPrice!)} (menüde ${formatKurus(item.priceKurus)})',
+                style: const TextStyle(fontSize: 14),
+              ),
+            ),
+          ),
           const SizedBox(height: AppSpacing.lg),
           Row(
             children: [

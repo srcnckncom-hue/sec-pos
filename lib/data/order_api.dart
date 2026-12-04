@@ -50,8 +50,18 @@ Future<void> addOrderItems(String orderId, List<CartLine> cart) async {
           'quantity': line.quantity,
           if (line.note != null && line.note!.isNotEmpty) 'note': line.note,
           if (line.extraKurus > 0) 'extra_kurus': line.extraKurus,
+          if (line.customPriceKurus != null) 'unit_price_kurus': line.customPriceKurus,
         },
     ],
+  });
+}
+
+/// Gönderilmiş kalemde adet / birim fiyat düzeltme. Adet azalırsa fark iptal olur.
+Future<void> updateOrderItem(String itemId, int quantity, {int? unitPriceKurus}) async {
+  await supabase.rpc('update_order_item', params: {
+    'p_item_id': itemId,
+    'p_quantity': quantity,
+    'p_unit_price_kurus': unitPriceKurus,
   });
 }
 

@@ -167,7 +167,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
               children: [
                 Expanded(
                   child: Text(widget.title,
-                      style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
+                      style: theme.textTheme.titleMedium?.copyWith(fontSize: 16, fontWeight: FontWeight.w600)),
                 ),
                 SheetCloseButton(onPressed: () => Navigator.of(context).pop()),
               ],
@@ -181,7 +181,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
                 children: [
                   // Kalan tutar kartı
                   Container(
-                    padding: const EdgeInsets.all(AppSpacing.xl),
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
                     decoration: BoxDecoration(
                       gradient: AppColors.orangeGradient,
                       borderRadius: BorderRadius.circular(28),
@@ -192,7 +192,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
                       children: [
                         Text(
                           _fixed ? 'SEÇİLEN KALEMLER' : 'KALAN TUTAR',
-                          style: const TextStyle(color: Colors.white70, letterSpacing: 1.5, fontWeight: FontWeight.w600),
+                          style: const TextStyle(color: Colors.white70, letterSpacing: 1.2, fontSize: 12, fontWeight: FontWeight.w500),
                         ),
                         const SizedBox(height: 4),
                         FittedBox(
@@ -202,15 +202,15 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
                             formatKurus(_fixed ? widget.fixedAmountKurus! : _remaining),
                             style: const TextStyle(
                               color: Colors.white,
-                              fontSize: 44,
-                              fontWeight: FontWeight.w800,
+                              fontSize: 28,
+                              fontWeight: FontWeight.w600,
                               fontFeatures: [FontFeature.tabularFigures()],
                             ),
                           ),
                         ),
                         if (_fixed)
                           Text('Masada kalan: ${formatKurus(_remaining)}',
-                              style: const TextStyle(color: Colors.white)),
+                              style: const TextStyle(color: Colors.white, fontSize: 12)),
                       ],
                     ),
                   ),
@@ -259,7 +259,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
                     enabled: !_fixed,
                     textAlign: TextAlign.center,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w800),
+                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
                     decoration: roundedInput(null).copyWith(suffixText: '₺'),
                     onChanged: (_) => setState(() => _error = null),
                   ),
@@ -294,7 +294,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
                     TextField(
                       controller: _received,
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
                       decoration: roundedInput('Para üstü için').copyWith(suffixText: '₺'),
                       onChanged: (_) => setState(() {}),
                     ),
@@ -330,8 +330,8 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
                             Text(
                               change >= 0 ? 'Para üstü' : 'Eksik',
                               style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w600,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
                                 color: change >= 0 ? AppColors.green : AppColors.red,
                               ),
                             ),
@@ -339,8 +339,8 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
                             Text(
                               formatKurus(change.abs()),
                               style: TextStyle(
-                                fontSize: 28,
-                                fontWeight: FontWeight.w800,
+                                fontSize: 18,
+                                fontWeight: FontWeight.w600,
                                 color: change >= 0 ? AppColors.green : AppColors.red,
                               ),
                             ),
@@ -391,12 +391,12 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(AppSpacing.xl, AppSpacing.sm, AppSpacing.xl, AppSpacing.lg),
               child: SizedBox(
-                height: 60,
+                height: 52,
                 child: FilledButton.icon(
                   onPressed: _submit,
                   style: FilledButton.styleFrom(
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-                    textStyle: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+                    textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                   ),
                   icon: Icon(_method == null ? Icons.check_circle : _kindIcon(_method!.kind)),
                   label: FittedBox(
@@ -425,7 +425,7 @@ class _Label extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-      child: Text(text, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF374151))),
+      child: Text(text, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Color(0xFF374151))),
     );
   }
 }
@@ -508,7 +508,7 @@ class _QuickChip extends StatelessWidget {
           label,
           style: TextStyle(
             fontWeight: FontWeight.w700,
-            fontSize: 15,
+            fontSize: 13,
             color: selected ? Colors.white : AppColors.ink,
           ),
         ),

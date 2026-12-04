@@ -111,7 +111,7 @@ class AppMenu extends ConsumerWidget {
                     ),
                     child: Text(
                       name.isEmpty ? 'S' : name[0].toUpperCase(),
-                      style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800),
+                      style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600),
                     ),
                   ),
                   const SizedBox(width: AppSpacing.md),
@@ -122,12 +122,12 @@ class AppMenu extends ConsumerWidget {
                         Text(name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
                         if (session != null)
                           Text('${session.fullName} · ${session.role.label}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+                              style: const TextStyle(color: AppColors.muted, fontSize: 12, fontWeight: FontWeight.w500)),
                       ],
                     ),
                   ),
@@ -183,11 +183,11 @@ class _MenuTile extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 13),
             child: Row(
               children: [
-                Icon(icon, color: color),
+                Icon(icon, color: color, size: 22),
                 const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: Text(label,
-                      style: TextStyle(color: color, fontSize: 15, fontWeight: selected ? FontWeight.w700 : FontWeight.w600)),
+                      style: TextStyle(color: color, fontSize: 13, fontWeight: FontWeight.w500)),
                 ),
               ],
             ),

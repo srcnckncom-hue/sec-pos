@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/money/money.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../data/order_models.dart';
+import '../../core/widgets/dialogs.dart';
 
 /// Kalem + adet seçimi. Adisyonu ayırma ve kalem seçerek ödeme için.
 /// Dönen değer: kalem id => adet (yalnız 0'dan büyükler).
@@ -14,10 +15,8 @@ Future<Map<String, int>?> showItemSelectSheet(
   bool showAmount = false,
   bool forbidAll = false,
 }) {
-  return showModalBottomSheet<Map<String, int>>(
+  return showAppSheet<Map<String, int>>(
     context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
     builder: (_) => _ItemSelectSheet(
       title: title,
       confirmLabel: confirmLabel,
