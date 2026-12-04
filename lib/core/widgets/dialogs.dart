@@ -6,12 +6,35 @@ import '../supabase/supabase.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 
-/// Uygulamadaki tüm açılır pencereler alttan gelir (telefon uygulaması gibi).
-/// `showDialog` yerine bu kullanılır.
+/// Geniş ekranda (bilgisayar programı, yatay tablet) pencereler ortada açılır.
+bool useCenteredDialogs(BuildContext context) => MediaQuery.sizeOf(context).width >= 900;
+
+/// Uygulamadaki tüm açılır pencereler: telefonda alttan gelir, bilgisayarda
+/// ortada açılır (modal). `showDialog` yerine bu kullanılır.
 Future<T?> showAppSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
 }) {
+  if (useCenteredDialogs(context)) {
+    return showDialog<T>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.45),
+      builder: (dialogContext) => Dialog(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.white,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 40, vertical: 32),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        clipBehavior: Clip.antiAlias,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.lg),
+            child: builder(dialogContext),
+          ),
+        ),
+      ),
+    );
+  }
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: true,
@@ -53,7 +76,7 @@ class AppSheet extends StatelessWidget {
                 children: [
                   Expanded(
                     child: DefaultTextStyle(
-                      style: theme.textTheme.headlineSmall!.copyWith(fontWeight: FontWeight.w700),
+                      style: theme.textTheme.titleMedium!.copyWith(fontSize: 17, fontWeight: FontWeight.w600),
                       child: title!,
                     ),
                   ),

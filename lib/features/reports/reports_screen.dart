@@ -404,7 +404,7 @@ class _Header extends StatelessWidget {
         children: [
           IconBox(icon: icon, color: color, size: 40),
           const SizedBox(width: AppSpacing.md),
-          Expanded(child: Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600))),
+          Expanded(child: Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 6),
             decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(AppRadius.sm)),

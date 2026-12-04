@@ -216,3 +216,7 @@ Kafe ve restoranlar için **QR menü + garson çağırma + adisyon (masa, sipari
 - Windows programında Ayarlar → Yazıcılar → **Bu Bilgisayarın Yazıcıları**: Windows'a kurulu yazıcılar (varsayılan önce, çevrimdışı, sürücü, port). **Ekle** ile SEC POS yazıcı listesine `connection = 'windows'`, `address = Windows yazıcı adı`, `device_name = bilgisayar adı` olarak eklenir; kategorilere atanabilir. **Deneme** ile ESC/POS deneme fişi (CP857 Türkçe, kes komutu) yazdırılır.
 - Yerel kod: `tool/patch_windows.py` → `secpos/window` kanalına `listPrinters` (EnumPrintersW + GetDefaultPrinterW) ve `printRaw` (OpenPrinter/StartDocPrinter RAW/WritePrinter, winspool.lib). Dart: `core/platform/desktop.dart`, ESC/POS: `core/printing/escpos.dart`.
 - Bilgisayar yazıcısına yalnız o bilgisayardaki program yazdırabilir. Siparişlerin otomatik yazdırılması sonraki adım.
+
+## 10r. Bilgisayarda ortada pencere, daha sade başlıklar (2026-12-04)
+- `showAppSheet`: ekran ≥900 px (Windows programı, yatay tablet) ise pencere **ortada modal** (en çok 560 px, yuvarlak köşe); telefonda alttan.
+- Başlıklar küçültüldü ve inceltildi: pencere/üst çubuk başlığı 17 px, ayar bölüm başlıkları 15 px, sayfa başlığı 17 px; kalınlık 600. Poppins'te 600 ağırlığı Medium dosyasıyla eşlendi (Bold yalnız tutarlar gibi 700+ yerlerde). Tema yazı ölçüleri de küçültüldü.

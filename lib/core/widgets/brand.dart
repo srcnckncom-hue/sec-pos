@@ -50,7 +50,7 @@ class BrandTopBar extends StatelessWidget {
                     title ?? '',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+                    style: theme.textTheme.titleMedium?.copyWith(fontSize: 17, fontWeight: FontWeight.w600),
                   ),
           ),
           if (trailing != null) ...[const SizedBox(width: AppSpacing.sm), trailing!],

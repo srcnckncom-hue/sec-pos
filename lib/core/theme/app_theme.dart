@@ -32,7 +32,7 @@ abstract final class AppTheme {
     final buttonShape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(AppRadius.md),
     );
-    const buttonText = TextStyle(fontSize: 16, fontWeight: FontWeight.w700);
+    const buttonText = TextStyle(fontSize: 15, fontWeight: FontWeight.w600);
     const buttonMinSize = Size(64, AppSizes.touchTarget);
 
     return ThemeData(
@@ -41,6 +41,19 @@ abstract final class AppTheme {
       colorScheme: scheme,
       scaffoldBackgroundColor: isLight ? AppColors.background : scheme.surface,
       fontFamily: 'Poppins',
+      // Poppins geniş ve iri bir yazı tipi: başlıklar küçük ve orta kalınlıkta.
+      textTheme: const TextTheme(
+        headlineLarge: TextStyle(fontSize: 26, fontWeight: FontWeight.w600),
+        headlineMedium: TextStyle(fontSize: 22, fontWeight: FontWeight.w600),
+        headlineSmall: TextStyle(fontSize: 19, fontWeight: FontWeight.w600),
+        titleLarge: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+        titleMedium: TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
+        titleSmall: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+        bodyLarge: TextStyle(fontSize: 15),
+        bodyMedium: TextStyle(fontSize: 14),
+        bodySmall: TextStyle(fontSize: 12),
+        labelLarge: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+      ),
       cardTheme: CardThemeData(
         elevation: 0,
         margin: EdgeInsets.zero,

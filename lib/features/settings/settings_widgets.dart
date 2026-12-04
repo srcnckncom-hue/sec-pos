@@ -60,7 +60,7 @@ class SettingsPage extends StatelessWidget {
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
-                              Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
+                              Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
                             ],
                           ),
                         ),
@@ -120,7 +120,7 @@ class SettingsSection extends StatelessWidget {
               Icon(icon, color: AppColors.primary),
               const SizedBox(width: AppSpacing.md),
               Expanded(
-                child: Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                child: Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
               ),
               ?trailing,
             ],
@@ -159,14 +159,14 @@ class LabeledField extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(label, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: Color(0xFF374151))),
+          Text(label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Color(0xFF374151))),
           const SizedBox(height: AppSpacing.sm),
           TextField(
             controller: controller,
             enabled: enabled,
             keyboardType: keyboardType,
             maxLines: maxLines,
-            style: const TextStyle(fontSize: 18),
+            style: const TextStyle(fontSize: 15),
             decoration: roundedInput(hint),
           ),
         ],
@@ -260,7 +260,7 @@ class PickerField<T> extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(label, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: Color(0xFF374151))),
+          Text(label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Color(0xFF374151))),
           const SizedBox(height: AppSpacing.sm),
           InkWell(
             borderRadius: BorderRadius.circular(22),
@@ -271,7 +271,7 @@ class PickerField<T> extends StatelessWidget {
               ),
               child: Text(
                 v == null ? (allowNone ? noneLabel : hint) : optionLabel(v),
-                style: TextStyle(fontSize: 18, color: v == null ? AppColors.muted : AppColors.ink),
+                style: TextStyle(fontSize: 15, color: v == null ? AppColors.muted : AppColors.ink),
               ),
             ),
           ),
@@ -335,7 +335,7 @@ class CollapsibleCard extends StatelessWidget {
           initiallyExpanded: initiallyExpanded,
           tilePadding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl, vertical: AppSpacing.sm),
           childrenPadding: const EdgeInsets.fromLTRB(AppSpacing.xl, 0, AppSpacing.xl, AppSpacing.xl),
-          title: Text(title, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+          title: Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
           children: children,
         ),
       ),
@@ -387,7 +387,7 @@ class SaveButton extends StatelessWidget {
         onPressed: busy ? null : onPressed,
         style: FilledButton.styleFrom(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-          textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
         ),
         icon: busy
             ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
