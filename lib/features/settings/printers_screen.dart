@@ -1,7 +1,12 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/platform/desktop.dart';
+import '../../core/printing/escpos.dart';
 import '../../core/supabase/supabase.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
@@ -32,6 +37,10 @@ class _PrintersScreenState extends ConsumerState<PrintersScreen> {
   final _footer = TextEditingController();
   bool _busy = false;
 
+  /// Bu bilgisayarın Windows yazıcıları (yalnız Windows programında).
+  List<SystemPrinter>? _system;
+  bool _systemLoading = false;
+
   String get _businessId => ref.read(staffSessionProvider).requireValue!.businessId;
 
   @override
@@ -40,6 +49,62 @@ class _PrintersScreenState extends ConsumerState<PrintersScreen> {
     SharedPreferences.getInstance().then((p) {
       if (mounted) setState(() => _deviceAuto = p.getBool(_deviceAutoPrintKey) ?? false);
     });
+    _loadSystemPrinters();
+  }
+
+  Future<void> _loadSystemPrinters() async {
+    if (!canUseSystemPrinters) return;
+    if (mounted && _system != null) setState(() => _systemLoading = true);
+    _systemLoading = true;
+    final list = await listSystemPrinters();
+    if (mounted) {
+      setState(() {
+        _system = list;
+        _systemLoading = false;
+      });
+    }
+  }
+
+  /// Bilgisayar yazıcısını SEC POS yazıcı listesine ekler.
+  Future<void> _addSystemPrinter(SystemPrinter sp, int nextOrder) async {
+    final ok = await runAction(
+      context,
+      () => supabase.from('printers').insert({
+        'business_id': _businessId,
+        'name': sp.name,
+        'connection': 'windows',
+        'address': sp.name,
+        'paper_width': 80,
+        'sort_order': nextOrder,
+        'device_name': _computerName,
+      }),
+      success: '"${sp.name}" eklendi. Adını düzenleyip kategorilere atayabilirsiniz.',
+    );
+    if (ok) ref.invalidate(printersProvider);
+  }
+
+  String? get _computerName {
+    try {
+      final name = Platform.localHostname.trim();
+      return name.isEmpty ? null : name;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Deneme fişi: bilgisayar yazıcısına ESC/POS ile yazdırır.
+  Future<void> _testPrint(String systemName, {int paperWidth = 80}) async {
+    final business = ref.read(staffSessionProvider).value?.businessName ?? 'SEC POS';
+    try {
+      await printRawToSystemPrinter(
+        systemName,
+        testReceipt(businessName: business, printerName: systemName, paperWidth: paperWidth),
+        doc: 'SEC POS deneme',
+      );
+      if (mounted) showMessage(context, '"$systemName" yazıcısına deneme gönderildi');
+    } on PlatformException catch (e) {
+      if (mounted) showMessage(context, 'Yazdırılamadı: ${e.message ?? e.code}');
+    }
   }
 
   @override
@@ -91,7 +156,7 @@ class _PrintersScreenState extends ConsumerState<PrintersScreen> {
   Future<void> _editPrinter({Printer? printer, int nextOrder = 0}) async {
     final result = await showAppSheet<_PrinterEdit>(
       context: context,
-      builder: (_) => _PrinterSheet(printer: printer),
+      builder: (_) => _PrinterSheet(printer: printer, systemPrinters: _system ?? const []),
     );
     if (result == null || !mounted) return;
     if (result.delete && printer != null) {
@@ -114,6 +179,7 @@ class _PrintersScreenState extends ConsumerState<PrintersScreen> {
       'address': result.address,
       'port': result.port,
       'paper_width': result.paperWidth,
+      if (result.connection == 'windows') 'device_name': _computerName,
     };
     final ok = await runAction(context, () async {
       if (printer == null) {
@@ -168,9 +234,40 @@ class _PrintersScreenState extends ConsumerState<PrintersScreen> {
       icon: Icons.print_rounded,
       children: [
         const InfoBanner(
-          text: 'Ayarlar şimdiden kaydedilir. Cihazdan yazıcıya çıktı alma bir sonraki '
-              'sürümde etkinleşecek.',
+          text: 'Ayarlar şimdiden kaydedilir. Bilgisayar yazıcılarına deneme fişi '
+              'alınabilir; siparişlerin otomatik yazdırılması bir sonraki sürümde.',
         ),
+        if (canUseSystemPrinters)
+          SettingsSection(
+            title: 'Bu Bilgisayarın Yazıcıları',
+            icon: Icons.computer_rounded,
+            trailing: IconButton(
+              tooltip: 'Yenile',
+              onPressed: _systemLoading ? null : _loadSystemPrinters,
+              icon: const Icon(Icons.refresh_rounded),
+            ),
+            children: [
+              if (_systemLoading && _system == null)
+                const Padding(
+                  padding: EdgeInsets.all(AppSpacing.md),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else if ((_system ?? const []).isEmpty)
+                const Text(
+                  'Bu bilgisayarda yazıcı bulunamadı. Yazıcıyı Windows Ayarlar > Bluetooth ve cihazlar > '
+                  'Yazıcılar ve tarayıcılar bölümünden kurup Yenile\'ye basın.',
+                  style: TextStyle(color: AppColors.muted),
+                )
+              else
+                for (final sp in _system!)
+                  _SystemPrinterTile(
+                    printer: sp,
+                    added: printers.any((p) => p.connection == 'windows' && p.address == sp.name),
+                    onAdd: () => _addSystemPrinter(sp, printers.length + 1),
+                    onTest: () => _testPrint(sp.name),
+                  ),
+            ],
+          ),
         SettingsSection(
           title: 'Yazıcı Listesi',
           icon: Icons.print_rounded,
@@ -211,10 +308,23 @@ class _PrintersScreenState extends ConsumerState<PrintersScreen> {
                   title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w600)),
                   subtitle: Text([
                     p.connectionLabel,
-                    if (p.address != null) p.connection == 'network' ? '${p.address}:${p.port}' : p.address!,
+                    if (p.address != null && p.connection != 'windows')
+                      p.connection == 'network' ? '${p.address}:${p.port}' : p.address!,
+                    if (p.connection == 'windows' && p.address != p.name && p.address != null) p.address!,
                     '${p.paperWidth} mm',
                   ].join(' · ')),
-                  trailing: const Icon(Icons.chevron_right),
+                  trailing: p.connection == 'windows' && canUseSystemPrinters
+                      ? Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            TextButton(
+                              onPressed: () => _testPrint(p.address ?? p.name, paperWidth: p.paperWidth),
+                              child: const Text('Deneme'),
+                            ),
+                            const Icon(Icons.chevron_right),
+                          ],
+                        )
+                      : const Icon(Icons.chevron_right),
                   onTap: () => _editPrinter(printer: p),
                 ),
               ),
@@ -468,9 +578,10 @@ class _PrinterEdit {
 }
 
 class _PrinterSheet extends StatefulWidget {
-  const _PrinterSheet({this.printer});
+  const _PrinterSheet({this.printer, this.systemPrinters = const []});
 
   final Printer? printer;
+  final List<SystemPrinter> systemPrinters;
 
   @override
   State<_PrinterSheet> createState() => _PrinterSheetState();
@@ -503,6 +614,10 @@ class _PrinterSheetState extends State<_PrinterSheet> {
       setState(() => _error = 'IP adresini yazın (ör. 192.168.1.50)');
       return;
     }
+    if (_connection == 'windows' && _address.text.trim().isEmpty) {
+      setState(() => _error = 'Bilgisayardaki yazıcıyı seçin');
+      return;
+    }
     Navigator.of(context).pop(_PrinterEdit(
       name: name,
       connection: _connection,
@@ -525,10 +640,12 @@ class _PrinterSheetState extends State<_PrinterSheet> {
           const Text('Bağlantı', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
           const SizedBox(height: AppSpacing.sm),
           SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(value: 'network', label: Text('Ağ'), icon: Icon(Icons.wifi)),
-              ButtonSegment(value: 'bluetooth', label: Text('Bluetooth'), icon: Icon(Icons.bluetooth)),
-              ButtonSegment(value: 'usb', label: Text('USB'), icon: Icon(Icons.usb)),
+            segments: [
+              const ButtonSegment(value: 'network', label: Text('Ağ'), icon: Icon(Icons.wifi)),
+              if (canUseSystemPrinters || _connection == 'windows')
+                const ButtonSegment(value: 'windows', label: Text('Bilgisayar'), icon: Icon(Icons.computer)),
+              const ButtonSegment(value: 'bluetooth', label: Text('Bluetooth'), icon: Icon(Icons.bluetooth)),
+              const ButtonSegment(value: 'usb', label: Text('USB'), icon: Icon(Icons.usb)),
             ],
             selected: {_connection},
             onSelectionChanged: (s) => setState(() => _connection = s.first),
@@ -552,6 +669,15 @@ class _PrinterSheetState extends State<_PrinterSheet> {
                   child: LabeledField(label: 'Port', controller: _port, keyboardType: TextInputType.number),
                 ),
               ],
+            )
+          else if (_connection == 'windows')
+            _WindowsPrinterPicker(
+              printers: widget.systemPrinters,
+              value: _address.text.trim(),
+              onChanged: (name) => setState(() {
+                _address.text = name;
+                if (_name.text.trim().isEmpty) _name.text = name;
+              }),
             )
           else
             LabeledField(label: 'Cihaz adı / adresi (isteğe bağlı)', controller: _address),
@@ -582,6 +708,119 @@ class _PrinterSheetState extends State<_PrinterSheet> {
         OutlinedButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Vazgeç')),
         FilledButton(onPressed: _submit, child: const Text('Kaydet')),
       ],
+    );
+  }
+}
+
+/// Bilgisayardaki bir Windows yazıcısı satırı: ekle / deneme.
+class _SystemPrinterTile extends StatelessWidget {
+  const _SystemPrinterTile({
+    required this.printer,
+    required this.added,
+    required this.onAdd,
+    required this.onTest,
+  });
+
+  final SystemPrinter printer;
+  final bool added;
+  final VoidCallback onAdd;
+  final VoidCallback onTest;
+
+  @override
+  Widget build(BuildContext context) {
+    final details = [
+      if (printer.isDefault) 'Varsayılan',
+      if (printer.offline) 'Çevrimdışı',
+      if (printer.driver.isNotEmpty) printer.driver,
+      if (printer.port.isNotEmpty) printer.port,
+    ];
+    return Container(
+      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+      padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.sm, AppSpacing.sm),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: printer.isDefault ? AppColors.primary : AppColors.border, width: 1.5),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            printer.offline ? Icons.print_disabled_outlined : Icons.print_outlined,
+            color: printer.offline ? AppColors.muted : AppColors.primaryDeep,
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(printer.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                if (details.isNotEmpty)
+                  Text(details.join(' · '),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+              ],
+            ),
+          ),
+          TextButton(onPressed: onTest, child: const Text('Deneme')),
+          const SizedBox(width: 4),
+          added
+              ? const Chip(label: Text('Eklendi'), avatar: Icon(Icons.check_rounded, size: 18))
+              : FilledButton.icon(
+                  onPressed: onAdd,
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text('Ekle'),
+                ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Yazıcı düzenlemede bilgisayar yazıcısı seçimi.
+class _WindowsPrinterPicker extends StatelessWidget {
+  const _WindowsPrinterPicker({required this.printers, required this.value, required this.onChanged});
+
+  final List<SystemPrinter> printers;
+  final String value;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final names = [for (final p in printers) p.name];
+    if (value.isNotEmpty && !names.contains(value)) names.insert(0, value);
+    if (names.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.only(bottom: AppSpacing.lg),
+        child: Text(
+          'Bu cihazda bilgisayar yazıcısı okunamadı. Bu seçenek SEC POS Windows programında çalışır.',
+          style: TextStyle(color: AppColors.muted),
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+      child: DropdownButtonFormField<String>(
+        initialValue: value.isEmpty ? null : value,
+        isExpanded: true,
+        decoration: InputDecoration(
+          labelText: 'Bilgisayardaki yazıcı',
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+        ),
+        items: [
+          for (final n in names)
+            DropdownMenuItem(
+              value: n,
+              child: Text(
+                printers.any((p) => p.name == n && p.isDefault) ? '$n (varsayılan)' : n,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+        ],
+        onChanged: (v) {
+          if (v != null) onChanged(v);
+        },
+      ),
     );
   }
 }

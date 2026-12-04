@@ -95,6 +95,7 @@ class Printer {
   String get connectionLabel => switch (connection) {
         'bluetooth' => 'Bluetooth',
         'usb' => 'USB',
+        'windows' => 'Bu bilgisayar (Windows)',
         _ => 'Ağ (Wi-Fi / kablo)',
       };
 }

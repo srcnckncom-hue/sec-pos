@@ -48,3 +48,58 @@ class DesktopShortcuts extends StatelessWidget {
     );
   }
 }
+
+// ---------------------------------------------------------------- yazıcılar
+
+/// Bilgisayara kurulu (Windows) yazıcı.
+class SystemPrinter {
+  const SystemPrinter({
+    required this.name,
+    required this.port,
+    required this.driver,
+    required this.isDefault,
+    required this.offline,
+  });
+
+  factory SystemPrinter.fromMap(Map<Object?, Object?> m) => SystemPrinter(
+        name: '${m['name'] ?? ''}',
+        port: '${m['port'] ?? ''}',
+        driver: '${m['driver'] ?? ''}',
+        isDefault: m['isDefault'] == true,
+        offline: m['offline'] == true,
+      );
+
+  final String name;
+  final String port;
+  final String driver;
+  final bool isDefault;
+  final bool offline;
+}
+
+/// Windows yazıcılarını okuyabilen program mı (yalnız Windows masaüstü).
+bool get canUseSystemPrinters => !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
+
+/// Bu bilgisayarın yazıcıları (varsayılan önce). Eski derlemede boş liste.
+Future<List<SystemPrinter>> listSystemPrinters() async {
+  if (!canUseSystemPrinters) return const [];
+  try {
+    final raw = await _channel.invokeMethod<List<Object?>>('listPrinters') ?? const [];
+    final list = raw.whereType<Map<Object?, Object?>>().map(SystemPrinter.fromMap).toList()
+      ..sort((a, b) {
+        if (a.isDefault != b.isDefault) return a.isDefault ? -1 : 1;
+        return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      });
+    return list;
+  } on MissingPluginException {
+    return const [];
+  }
+}
+
+/// Windows yazıcısına ham veri (ESC/POS) gönderir. Hata olursa açıklamalı
+/// [PlatformException] fırlatır.
+Future<void> printRawToSystemPrinter(String printer, Uint8List bytes, {String doc = 'SEC POS'}) async {
+  if (!canUseSystemPrinters) {
+    throw PlatformException(code: 'unsupported', message: 'Bu cihazda bilgisayar yazıcısı kullanılamaz');
+  }
+  await _channel.invokeMethod<void>('printRaw', {'printer': printer, 'bytes': bytes, 'doc': doc});
+}

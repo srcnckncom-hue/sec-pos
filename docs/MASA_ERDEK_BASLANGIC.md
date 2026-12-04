@@ -211,3 +211,8 @@ Kafe ve restoranlar için **QR menü + garson çağırma + adisyon (masa, sipari
 - **QR menü düzeni:** lacivert degrade üst çubuk ("İşletme - Menü", solda menü, sağda arama), altında "Bölüm > Masa". Ana sayfa: "Bunları Beğenebilirsiniz!.." (favori ürünler, yatay), 2 sütun fotoğraflı kategori kartları (kategori fotoğrafı yoksa içindeki ilk ürün fotoğrafı), "En Çok Tercih Edilenler.." (son 30 günün en çok satan 8 ürünü; `public_menu.popular`). Kategori sayfası: "‹ Kategorilere Dön" + kategori adı (≡ ile kategori listesi), satır satır ürün (fotoğraf, ad, açıklama, fiyat; satışta değilse "(Şu anda mevcut değil)"), alt kategoriler başlıkla. Telefonun geri tuşu kategoriden ana sayfaya döner (#k=).
 - Yan menü: kategoriler, Garson çağır / Hesap iste, Wi-Fi ve iletişim. Sipariş (Siparişi gör çubuğu) ve Garson düğmesi aynen.
 - Örnekteki dil seçici (TR) yok: menü çevirileri henüz yapılmadı (TODO).
+
+## 10q. Bilgisayar (Windows) yazıcıları (2026-12-04)
+- Windows programında Ayarlar → Yazıcılar → **Bu Bilgisayarın Yazıcıları**: Windows'a kurulu yazıcılar (varsayılan önce, çevrimdışı, sürücü, port). **Ekle** ile SEC POS yazıcı listesine `connection = 'windows'`, `address = Windows yazıcı adı`, `device_name = bilgisayar adı` olarak eklenir; kategorilere atanabilir. **Deneme** ile ESC/POS deneme fişi (CP857 Türkçe, kes komutu) yazdırılır.
+- Yerel kod: `tool/patch_windows.py` → `secpos/window` kanalına `listPrinters` (EnumPrintersW + GetDefaultPrinterW) ve `printRaw` (OpenPrinter/StartDocPrinter RAW/WritePrinter, winspool.lib). Dart: `core/platform/desktop.dart`, ESC/POS: `core/printing/escpos.dart`.
+- Bilgisayar yazıcısına yalnız o bilgisayardaki program yazdırabilir. Siparişlerin otomatik yazdırılması sonraki adım.
