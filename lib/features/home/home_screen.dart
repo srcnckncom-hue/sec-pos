@@ -35,8 +35,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   OrderChangesSubscription? _subscription;
   TableCallsSubscription? _calls;
 
-  /// Geniş ekranda soldaki sabit menü açık mı (menü düğmesiyle kapatılır).
-  bool _sideOpen = true;
+  /// Geniş ekranda soldaki menü açık mı. İlk açılışta kapalı; sol üstteki
+  /// menü düğmesiyle açılıp kapanır.
+  bool _sideOpen = false;
 
   @override
   void initState() {

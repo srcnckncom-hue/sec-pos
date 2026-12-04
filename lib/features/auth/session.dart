@@ -32,10 +32,16 @@ final staffSessionProvider = FutureProvider<StaffSession?>((ref) async {
 });
 
 const _lastBusinessCodeKey = 'last_business_code';
+const _lastUsernameKey = 'last_username';
 
 Future<String?> loadLastBusinessCode() async {
   final prefs = await SharedPreferences.getInstance();
   return prefs.getString(_lastBusinessCodeKey);
+}
+
+Future<String?> loadLastUsername() async {
+  final prefs = await SharedPreferences.getInstance();
+  return prefs.getString(_lastUsernameKey);
 }
 
 Future<void> signIn({
@@ -49,6 +55,7 @@ Future<void> signIn({
   );
   final prefs = await SharedPreferences.getInstance();
   await prefs.setString(_lastBusinessCodeKey, businessCode);
+  await prefs.setString(_lastUsernameKey, username);
 }
 
 Future<void> signOut() => supabase.auth.signOut();
@@ -60,3 +67,16 @@ final isPlatformAdminProvider = FutureProvider<bool>((ref) async {
   final result = await supabase.rpc('is_platform_admin');
   return result as bool? ?? false;
 });
+
+
+/// Program açıldığında kayıtlı oturum olsa bile önce giriş ekranı gelir;
+/// "Giriş yap" ile bu çalışma boyunca açılır (şifre tekrar sorulmaz).
+class SessionUnlocked extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void unlock() => state = true;
+  void lock() => state = false;
+}
+
+final sessionUnlockedProvider = NotifierProvider<SessionUnlocked, bool>(SessionUnlocked.new);

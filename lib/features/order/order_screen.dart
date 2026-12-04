@@ -420,11 +420,37 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
     }
   }
 
-  Future<void> _lineActions(OrderLine line, StaffSession session) async {
+  /// Kaleme / kalem simgesine dokununca: fotoğraflı düzenleme penceresi
+  /// (adet, fiyat, hızlı adet, işlemler).
+  Future<void> _lineEditor(OrderLine line, StaffSession session) async {
+    if (line.isCancelled) return;
+    final item = (ref.read(menuItemsProvider).value ?? const <MenuItem>[])
+        .where((i) => i.id == line.menuItemId)
+        .firstOrNull;
+    final edit = await showOrderLineEditor(context, line: line, item: item, canManage: session.canTakePayment);
+    if (edit == null || !mounted) return;
+    if (edit.action != null) {
+      final preset = switch (edit.action) {
+        'served' => _LineAction.served,
+        'complimentary' => _LineAction.complimentary,
+        'discount' => _LineAction.discount,
+        _ => _LineAction.cancel,
+      };
+      await _lineActions(line, session, preset: preset);
+      return;
+    }
+    if (edit.priceKurus == null && edit.quantity == line.quantity) return;
+    await _run(
+      () => updateOrderItem(line.id, edit.quantity, unitPriceKurus: edit.priceKurus),
+      success: '${line.name} güncellendi',
+    );
+  }
+
+  Future<void> _lineActions(OrderLine line, StaffSession session, {_LineAction? preset}) async {
     if (line.isCancelled) return;
     final canManage = session.canTakePayment;
     final paid = line.paidQuantity > 0;
-    final action = await showAppSheet<_LineAction>(
+    final action = preset ?? await showAppSheet<_LineAction>(
       context: context,
       builder: (context) => SafeArea(
         child: Column(
@@ -562,7 +588,7 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
       onClearChecked: () => setState(_checked.clear),
       onPayChecked: order == null || !session.canTakePayment ? null : () => _payChecked(order),
       onCancelChecked: order == null || !session.canTakePayment ? null : () => _cancelChecked(order),
-      onLineTap: (line) => _lineActions(line, session),
+      onLineTap: (line) => _lineEditor(line, session),
       onSend: () => _sendCart(order),
       onCloseBill: order == null ? null : () => _closeBill(order),
       onTrash: () => _trash(order, session),

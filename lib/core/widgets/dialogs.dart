@@ -374,7 +374,7 @@ class _ReorderSheetState<T> extends State<_ReorderSheet<T>> {
                 Expanded(
                   child: Text(
                     widget.title,
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 17, fontWeight: FontWeight.w600),
                   ),
                 ),
                 SheetCloseButton(onPressed: () => Navigator.of(context).pop()),
@@ -383,7 +383,7 @@ class _ReorderSheetState<T> extends State<_ReorderSheet<T>> {
           ),
           const Padding(
             padding: EdgeInsets.symmetric(horizontal: AppSpacing.xl),
-            child: Text('Sağdaki tutamaktan tutup sürükleyin.', style: TextStyle(color: AppColors.muted)),
+            child: Text('Oklarla ya da sağdaki tutamaktan sürükleyerek sıralayın.', style: TextStyle(color: AppColors.muted)),
           ),
           const SizedBox(height: AppSpacing.sm),
           Flexible(
@@ -392,9 +392,10 @@ class _ReorderSheetState<T> extends State<_ReorderSheet<T>> {
               buildDefaultDragHandles: false,
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
               itemCount: _items.length,
-              onReorder: (oldIndex, newIndex) => setState(() {
-                if (newIndex > oldIndex) newIndex--;
-                _items.insert(newIndex, _items.removeAt(oldIndex));
+              // onReorderItem: newIndex, taşınan öğe çıkarıldıktan sonraki yerdir
+              // (eski onReorder'daki "newIndex--" düzeltmesi gerekmez).
+              onReorderItem: (oldIndex, newIndex) => setState(() {
+                _items.insert(newIndex.clamp(0, _items.length - 1), _items.removeAt(oldIndex));
               }),
               itemBuilder: (context, index) {
                 final item = _items[index];
@@ -414,12 +415,31 @@ class _ReorderSheetState<T> extends State<_ReorderSheet<T>> {
                           style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
                     ),
                     title: Text(widget.label(item)),
-                    trailing: ReorderableDragStartListener(
-                      index: index,
-                      child: const Padding(
-                        padding: EdgeInsets.all(8),
-                        child: Icon(Icons.drag_handle_rounded),
-                      ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: 'Yukarı',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: index == 0 ? null : () => setState(() => _items.insert(index - 1, _items.removeAt(index))),
+                          icon: const Icon(Icons.keyboard_arrow_up_rounded),
+                        ),
+                        IconButton(
+                          tooltip: 'Aşağı',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: index == _items.length - 1
+                              ? null
+                              : () => setState(() => _items.insert(index + 1, _items.removeAt(index))),
+                          icon: const Icon(Icons.keyboard_arrow_down_rounded),
+                        ),
+                        ReorderableDragStartListener(
+                          index: index,
+                          child: const Padding(
+                            padding: EdgeInsets.all(8),
+                            child: Icon(Icons.drag_handle_rounded),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 );

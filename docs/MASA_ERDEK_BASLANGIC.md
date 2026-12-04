@@ -228,3 +228,9 @@ Kafe ve restoranlar için **QR menü + garson çağırma + adisyon (masa, sipari
 - **Gönderilmiş kalemler** (masaya tekrar girişte): kart görünümü; başta seçim kutusu, ad, "fiyat / Adet", adet kutusu (dokununca adet tuş takımı), satır toplamı (dokununca fiyat tuş takımı; patron/kasa, ödenmemiş kalem), işlemler. Sunucu: `update_order_item(p_item_id, p_quantity, p_unit_price_kurus)`; adet artışı tüm satış personeli, azalış "Adet düzeltildi" sebebiyle iptal kaydı (patron/kasa), fiyat değişimi denetim kaydına yazılır.
 - **Sepette özel fiyat:** satır toplamına ya da düzenleme penceresindeki fiyata dokununca fiyat tuş takımı (virgüllü); `add_order_items` p_items.unit_price_kurus (patron/kasa; `custom_price` denetim kaydı).
 - Tuş takımı ortak: `showQuantityPad`, `showPricePad`. Tüm açılır pencereler (masa taşı, kalem seç, işlemler, admin) bilgisayarda ortada.
+
+## 10t. Kalem penceresi, giriş ekranı, sıralama düzeltmesi (2026-12-04)
+- **Gönderilmiş kaleme / kalem simgesine dokununca** sepetteki gibi fotoğraflı pencere: ad, fiyat (dokun → fiyat tuş takımı; patron/kasa, ödenmemiş), − adet + (ortası adet tuş takımı), hızlı 1-5, işlemler (Servis edildi, İkram, İndirim, İptal), "Kaydet (tutar)". Satırdaki seçim kutusu, adet ve tutar dokunuşları aynen.
+- **Sol menü** bilgisayarda ilk açılışta kapalı; sol üstteki düğmeyle açılır.
+- **Giriş ekranı:** program her açıldığında giriş formu gelir; işletme kodu ve kullanıcı adı dolu, şifre alanında kayıtlı oturum yer tutucusu ("Giriş yap"a basmak yeter). Şifre cihazda saklanmaz: Supabase oturumu kullanılır; oturum süresi dolmuşsa şifre istenir. Kod/kullanıcı/şifre değiştirilirse normal giriş. "Başka hesapla giriş yap".
+- **Sıralama hatası düzeltildi:** sıralama penceresi Flutter'ın yeni `onReorderItem` olayına geçti (eski `onReorder` + `newIndex--` yeni sürümde öğeleri yanlış yere koyuyordu). Her satıra yukarı/aşağı okları eklendi. Kategoriler, ürünler, ödeme yöntemleri, yazıcılar aynı pencereyi kullanır.

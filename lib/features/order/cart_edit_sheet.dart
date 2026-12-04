@@ -5,6 +5,7 @@ import '../../core/supabase/menu_images.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/widgets/dialogs.dart';
+import '../../data/models.dart';
 import '../../data/order_models.dart';
 
 /// Adet tuş takımı (telefonda alttan, bilgisayarda ortada): "CORONA - Adet".
@@ -363,6 +364,219 @@ class _CartLineEditorState extends State<_CartLineEditor> {
           onPressed: _save,
           icon: const Icon(Icons.check_rounded),
           label: Text('Kaydet (${formatKurus(_total)})'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Gönderilmiş kalem düzenleme sonucu: adet/fiyat değişikliği ya da bir işlem.
+class OrderLineEdit {
+  const OrderLineEdit({required this.quantity, this.priceKurus, this.action});
+
+  final int quantity;
+
+  /// Değiştiyse yeni birim fiyat.
+  final int? priceKurus;
+
+  /// 'served', 'complimentary', 'discount', 'cancel' (seçildiyse adet/fiyat uygulanmaz).
+  final String? action;
+}
+
+/// Gönderilmiş kalem: sepetteki düzenleme penceresiyle aynı görünüm
+/// (fotoğraf, ad, fiyat, − adet +, hızlı adet) + kalem işlemleri.
+Future<OrderLineEdit?> showOrderLineEditor(
+  BuildContext context, {
+  required OrderLine line,
+  MenuItem? item,
+  required bool canManage,
+}) {
+  return showAppSheet<OrderLineEdit>(
+    context: context,
+    builder: (context) => _OrderLineEditor(line: line, item: item, canManage: canManage),
+  );
+}
+
+class _OrderLineEditor extends StatefulWidget {
+  const _OrderLineEditor({required this.line, required this.item, required this.canManage});
+
+  final OrderLine line;
+  final MenuItem? item;
+  final bool canManage;
+
+  @override
+  State<_OrderLineEditor> createState() => _OrderLineEditorState();
+}
+
+class _OrderLineEditorState extends State<_OrderLineEditor> {
+  late int _quantity = widget.line.quantity;
+  late int _price = widget.line.unitPriceKurus;
+
+  OrderLine get _line => widget.line;
+  bool get _paid => _line.paidQuantity > 0;
+  bool get _canPrice => widget.canManage && !_paid;
+
+  /// Garson adedi azaltamaz (iptal yetkisi); ödenen adedin altına inilemez.
+  int get _minQuantity => widget.canManage ? (_line.paidQuantity > 0 ? _line.paidQuantity : 1) : _line.quantity;
+
+  Future<void> _pad() async {
+    final value = await showQuantityPad(context, title: _line.name, initial: _quantity);
+    if (value != null && mounted) setState(() => _quantity = value < _minQuantity ? _minQuantity : value);
+  }
+
+  Future<void> _pricePad() async {
+    final value = await showPricePad(context, title: _line.name, initialKurus: _price);
+    if (value != null && mounted) setState(() => _price = value);
+  }
+
+  void _save() {
+    Navigator.of(context).pop(OrderLineEdit(
+      quantity: _quantity,
+      priceKurus: _price == _line.unitPriceKurus ? null : _price,
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final name = _line.name;
+    final menuPrice = widget.item?.priceKurus;
+    final total = _line.isComplimentary ? 0 : _price * _quantity - _line.discountKurus;
+    Widget action(String id, IconData icon, String label, {Color? color}) => OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size(0, 44),
+            foregroundColor: color ?? AppColors.ink,
+            side: BorderSide(color: (color ?? AppColors.border).withValues(alpha: color == null ? 1 : 0.5)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+          onPressed: () => Navigator.of(context).pop(OrderLineEdit(quantity: _line.quantity, action: id)),
+          icon: Icon(icon, size: 18),
+          label: Text(label, style: const TextStyle(fontSize: 13)),
+        );
+
+    return AppSheet(
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: ClipOval(
+              child: SizedBox(
+                width: 110,
+                height: 110,
+                child: MenuImage(path: widget.item?.imagePath, name: name),
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Text(name,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600, height: 1.1)),
+          Center(
+            child: TextButton.icon(
+              onPressed: _canPrice ? _pricePad : null,
+              icon: Icon(_canPrice ? Icons.edit_rounded : Icons.sell_outlined, size: 16),
+              label: Text(
+                [
+                  'Fiyat ${formatKurus(_price)}',
+                  if (menuPrice != null && menuPrice != _price) '(menüde ${formatKurus(menuPrice)})',
+                ].join(' '),
+                style: const TextStyle(fontSize: 14),
+              ),
+            ),
+          ),
+          if (_line.note != null && _line.note!.isNotEmpty)
+            Text('Not: ${_line.note}', textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted)),
+          if (_paid)
+            Text('${_line.paidQuantity} adedi ödendi',
+                textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              SizedBox(
+                width: 64,
+                height: 64,
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  ),
+                  onPressed: _quantity > _minQuantity ? () => setState(() => _quantity--) : null,
+                  child: const Icon(Icons.remove_rounded, size: 28),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: SizedBox(
+                  height: 64,
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.ink,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    ),
+                    onPressed: _pad,
+                    child: Text('$_quantity', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              SizedBox(
+                width: 64,
+                height: 64,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  ),
+                  onPressed: _quantity < 999 ? () => setState(() => _quantity++) : null,
+                  child: const Icon(Icons.add_rounded, size: 28),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              for (var n = 1; n <= 5; n++) ...[
+                if (n > 1) const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: SizedBox(
+                    height: 48,
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        padding: EdgeInsets.zero,
+                        backgroundColor: _quantity == n ? AppColors.primary : AppColors.primary.withValues(alpha: 0.12),
+                        foregroundColor: _quantity == n ? Colors.white : AppColors.primaryDeep,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                      onPressed: n < _minQuantity ? null : () => setState(() => _quantity = n),
+                      child: Text('$n', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            alignment: WrapAlignment.center,
+            children: [
+              if (_line.status != ItemStatus.served) action('served', Icons.room_service_outlined, 'Servis edildi'),
+              if (widget.canManage && !_paid)
+                action('complimentary', Icons.card_giftcard, _line.isComplimentary ? 'İkramı kaldır' : 'İkram'),
+              if (widget.canManage && !_paid && !_line.isComplimentary)
+                action('discount', Icons.percent, _line.discountKurus > 0 ? 'İndirimi değiştir' : 'İndirim'),
+              if (widget.canManage && _line.unpaidQuantity > 0)
+                action('cancel', Icons.cancel_outlined, 'İptal et', color: AppColors.red),
+            ],
+          ),
+        ],
+      ),
+      actions: [
+        FilledButton.icon(
+          onPressed: _save,
+          icon: const Icon(Icons.check_rounded),
+          label: Text('Kaydet (${formatKurus(total < 0 ? 0 : total)})'),
         ),
       ],
     );
