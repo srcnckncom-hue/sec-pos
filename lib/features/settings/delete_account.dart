@@ -113,11 +113,11 @@ class _Option extends StatelessWidget {
       child: Material(
         color: color.withValues(alpha: 0.07),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.zero,
           side: BorderSide(color: color.withValues(alpha: 0.5), width: 1.5),
         ),
         child: InkWell(
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.zero,
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.lg),

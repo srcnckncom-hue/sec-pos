@@ -21,6 +21,8 @@ import 'payment_sheet.dart';
 import '../../core/widgets/stock_badge.dart';
 import '../../core/widgets/qr_source_chip.dart';
 import 'cart_edit_sheet.dart';
+import '../../core/printing/print_service.dart';
+import '../../data/settings_data.dart';
 
 const _favorites = '__favoriler__';
 
@@ -275,9 +277,49 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
     if (!ok || !mounted || result == null) return;
     if (result!.closed) {
       showMessage(context, 'Hesap kapandı (${request.method.name} ${formatKurus(result!.amountKurus)})');
+      // Masa kapanınca hesap fişi: Ayarlar > Yazıcılar > "Masa kapanınca adisyon yazıcısı".
+      await _printBill(order, closed: true, paidNow: (request.method.name, result!.amountKurus), automatic: true);
       await _afterClose();
     } else {
       showMessage(context, 'Ödeme alındı. Kalan: ${formatKurus(result!.remainingKurus)}');
+    }
+  }
+
+  /// Adisyon / hesap fişi yazdırır. [automatic]: masa kapanınca; yazıcı
+  /// seçilmemişse sessiz geçer.
+  Future<void> _printBill(
+    TableOrder order, {
+    required bool closed,
+    (String, int)? paidNow,
+    bool automatic = false,
+  }) async {
+    try {
+      final settings = await ref.read(businessSettingsProvider.future);
+      final printers = await ref.read(printersProvider.future);
+      final printer = printers.where((p) => p.id == settings.closeReceiptPrinterId).firstOrNull ??
+          (automatic ? null : printers.firstOrNull);
+      if (printer == null) {
+        if (!automatic && mounted) {
+          showMessage(context, 'Yazıcı yok: Ayarlar > Yazıcılar bölümünden yazıcı ekleyin.');
+        }
+        return;
+      }
+      final business = await ref.read(businessProvider.future);
+      final areas = {for (final a in ref.read(areasProvider).value ?? const <Area>[]) a.id: a.name};
+      final bytes = billReceipt(
+        business: business,
+        settings: settings,
+        tableLabel: tableLabel(widget.table, areas),
+        order: order,
+        paperWidth: printer.paperWidth,
+        closed: closed,
+        staffName: ref.read(staffSessionProvider).value?.fullName,
+        paidNow: paidNow,
+      );
+      await sendToPrinter(printer, bytes, doc: closed ? 'Hesap' : 'Adisyon');
+      if (!automatic && mounted) showMessage(context, '"${printer.name}" yazıcısına gönderildi');
+    } catch (e) {
+      if (mounted) showMessage(context, 'Fiş yazdırılamadı: $e');
     }
   }
 
@@ -597,7 +639,13 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
       onAccount: order == null || order.remainingKurus <= 0
           ? null
           : () => _pay(order, kind: PaymentKind.account),
-      onPrint: () => showMessage(context, 'Yazıcı ayarları bir sonraki adımda eklenecek.'),
+      onPrint: () {
+        if (order == null) {
+          showMessage(context, 'Yazdırılacak adisyon yok');
+        } else {
+          _printBill(order, closed: false);
+        }
+      },
     );
 
     final categoryColumn = _CategoryColumn(
@@ -775,13 +823,13 @@ class _Tile extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: Material(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
+        borderRadius: BorderRadius.zero,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           child: Container(
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(AppRadius.lg),
+              borderRadius: BorderRadius.zero,
               border: Border.all(
                 color: highlighted ? scheme.primary : scheme.outlineVariant,
                 width: highlighted ? 2 : 1,
@@ -1155,7 +1203,7 @@ class _OrderPanel extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 6),
               decoration: BoxDecoration(
                 color: AppColors.accent.withValues(alpha: 0.18),
-                borderRadius: BorderRadius.circular(AppRadius.sm),
+                borderRadius: BorderRadius.zero,
               ),
               child: Text('Not: ${current!.note}', maxLines: 2, overflow: TextOverflow.ellipsis),
             ),
@@ -1190,7 +1238,7 @@ class _OrderPanel extends StatelessWidget {
                         child: FilledButton.icon(
                           style: FilledButton.styleFrom(
                             backgroundColor: hasCart ? scheme.primary : context.statusColors.empty,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.zero),
                           ),
                           onPressed: guard(mainAction),
                           icon: Icon(mainIcon),
@@ -1207,7 +1255,7 @@ class _OrderPanel extends StatelessWidget {
                           padding: EdgeInsets.zero,
                           backgroundColor: scheme.errorContainer.withValues(alpha: 0.5),
                           side: BorderSide(color: scheme.error.withValues(alpha: 0.3)),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.zero),
                         ),
                         onPressed: guard(hasCart || (canPay && active.isNotEmpty) ? onTrash : null),
                         child: Icon(Icons.delete_outline, color: scheme.error),
@@ -1290,7 +1338,7 @@ class _ActionButton extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 6),
               minimumSize: const Size(0, 48),
               side: outlined ? BorderSide(color: scheme.outlineVariant, width: 1.5) : null,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.zero),
             ),
             onPressed: onPressed,
             child: FittedBox(
@@ -1324,7 +1372,7 @@ class _CartBox extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpacing.sm),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.zero,
         border: Border.all(color: AppColors.border),
       ),
       child: Column(
@@ -1339,7 +1387,7 @@ class _CartBox extends StatelessWidget {
                 const Expanded(child: Text('Sepet', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
-                  decoration: BoxDecoration(color: const Color(0xFFF1F2F5), borderRadius: BorderRadius.circular(999)),
+                  decoration: BoxDecoration(color: const Color(0xFFF1F2F5), borderRadius: BorderRadius.zero),
                   child: Text('$count', style: const TextStyle(fontWeight: FontWeight.w700)),
                 ),
               ],
@@ -1380,7 +1428,7 @@ class _CartTile extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 6),
       padding: const EdgeInsets.fromLTRB(10, 6, 4, 6),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.zero,
         border: Border.all(color: AppColors.border),
       ),
       child: Row(
@@ -1404,7 +1452,7 @@ class _CartTile extends StatelessWidget {
             ),
           ),
           Container(
-            decoration: BoxDecoration(color: const Color(0xFFF1F2F5), borderRadius: BorderRadius.circular(12)),
+            decoration: BoxDecoration(color: const Color(0xFFF1F2F5), borderRadius: BorderRadius.zero),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -1422,7 +1470,7 @@ class _CartTile extends StatelessWidget {
           ),
           InkWell(
             onTap: onPrice == null ? null : () => onPrice!(line),
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.zero,
             child: SizedBox(
               width: 86,
               child: Text(
@@ -1463,9 +1511,9 @@ class _QtyButton extends StatelessWidget {
       padding: const EdgeInsets.all(3),
       child: Material(
         color: filled ? Colors.white : Colors.transparent,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.zero,
         child: InkWell(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.zero,
           onTap: onTap,
           child: SizedBox(
             width: 34,
@@ -1501,7 +1549,7 @@ class _CheckedBar extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(AppSpacing.md, 6, 6, 6),
       decoration: BoxDecoration(
         color: AppColors.primary.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.zero,
         border: Border.all(color: AppColors.primary.withValues(alpha: 0.4)),
       ),
       child: Row(
@@ -1577,11 +1625,11 @@ class _LineTile extends StatelessWidget {
       margin: const EdgeInsets.fromLTRB(AppSpacing.sm, 0, AppSpacing.sm, 6),
       decoration: BoxDecoration(
         color: checked ? AppColors.primary.withValues(alpha: 0.08) : Colors.white,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.zero,
         border: Border.all(color: checked ? AppColors.primary.withValues(alpha: 0.5) : AppColors.border),
       ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.zero,
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(0, 4, 4, 4),
@@ -1637,9 +1685,9 @@ class _LineTile extends StatelessWidget {
               if (!cancelled)
                 Material(
                   color: const Color(0xFFF1F2F5),
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.zero,
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.zero,
                     onTap: onQuantity,
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -1650,7 +1698,7 @@ class _LineTile extends StatelessWidget {
               else
                 Text('${line.quantity}', style: const TextStyle(color: AppColors.muted)),
               InkWell(
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.zero,
                 onTap: onPrice,
                 child: SizedBox(
                   width: 84,

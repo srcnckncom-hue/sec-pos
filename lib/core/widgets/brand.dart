@@ -75,7 +75,7 @@ class SquareIconButton extends StatelessWidget {
       child: Material(
         color: AppColors.chip,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderRadius: BorderRadius.zero,
           side: const BorderSide(color: AppColors.border),
         ),
         clipBehavior: Clip.antiAlias,
@@ -102,7 +102,7 @@ class BrandBadge extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         gradient: AppColors.orangeGradient,
-        borderRadius: BorderRadius.circular(AppRadius.md),
+        borderRadius: BorderRadius.zero,
         boxShadow: AppColors.orangeGlow,
       ),
       child: FittedBox(
@@ -128,7 +128,7 @@ class SearchPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(AppRadius.md),
+      borderRadius: BorderRadius.zero,
       borderSide: const BorderSide(color: AppColors.border),
     );
     return SizedBox(
@@ -193,7 +193,7 @@ class PillTabs extends StatelessWidget {
               decoration: BoxDecoration(
                 color: isSelected ? null : AppColors.chip,
                 gradient: isSelected ? AppColors.orangeGradient : null,
-                borderRadius: BorderRadius.circular(AppRadius.md),
+                borderRadius: BorderRadius.zero,
                 boxShadow: isSelected ? AppColors.orangeGlow : null,
               ),
               child: Text(
@@ -229,7 +229,7 @@ class IconBox extends StatelessWidget {
       decoration: BoxDecoration(
         color: color,
         gradient: color == null ? AppColors.orangeGradient : null,
-        borderRadius: BorderRadius.circular(AppRadius.md),
+        borderRadius: BorderRadius.zero,
       ),
       child: Icon(icon, color: Colors.white, size: size * 0.55),
     );
@@ -261,7 +261,7 @@ class SectionCard extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.zero,
         border: Border.all(color: AppColors.border),
       ),
       child: Column(

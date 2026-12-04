@@ -216,7 +216,7 @@ class _PeriodCard extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.zero,
         border: Border.all(color: AppColors.border),
       ),
       child: Column(
@@ -247,7 +247,7 @@ class _PeriodCard extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: selected ? null : Colors.white,
                       gradient: selected ? AppColors.orangeGradient : null,
-                      borderRadius: BorderRadius.circular(18),
+                      borderRadius: BorderRadius.zero,
                       border: Border.all(
                         color: selected ? AppColors.blue : AppColors.border,
                         width: selected ? 2.5 : 1.5,
@@ -309,7 +309,7 @@ class _Chip extends StatelessWidget {
         decoration: BoxDecoration(
           color: selected ? null : AppColors.background,
           gradient: selected ? AppColors.orangeGradient : null,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
+          borderRadius: BorderRadius.zero,
           border: Border.all(color: selected ? Colors.transparent : AppColors.border, width: 1.5),
           boxShadow: selected ? AppColors.orangeGlow : null,
         ),
@@ -341,7 +341,7 @@ class _Row extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
       child: Row(
         children: [
-          Container(width: 4, height: 22, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(2))),
+          Container(width: 4, height: 22, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.zero)),
           const SizedBox(width: AppSpacing.md),
           Expanded(child: Text(label, style: const TextStyle(fontSize: 16))),
           Text(
@@ -367,7 +367,7 @@ class _RowGroup extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.zero,
         border: Border.all(color: AppColors.border, width: 1.5),
       ),
       child: Column(
@@ -397,7 +397,7 @@ class _Header extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.zero,
         border: Border.all(color: color.withValues(alpha: 0.25)),
       ),
       child: Row(
@@ -407,7 +407,7 @@ class _Header extends StatelessWidget {
           Expanded(child: Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 6),
-            decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(AppRadius.sm)),
+            decoration: BoxDecoration(color: color, borderRadius: BorderRadius.zero),
             child: Text(badge, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
           ),
         ],
@@ -430,7 +430,7 @@ class _Bar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ClipRRect(
-      borderRadius: BorderRadius.circular(6),
+      borderRadius: BorderRadius.zero,
       child: LinearProgressIndicator(
         value: ratio.isNaN ? 0.0 : ratio.clamp(0.0, 1.0).toDouble(),
         minHeight: 10,
@@ -526,7 +526,7 @@ class _DailyStats extends StatelessWidget {
           padding: const EdgeInsets.all(AppSpacing.lg),
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(24),
+            borderRadius: BorderRadius.zero,
             border: Border.all(color: AppColors.border),
           ),
           child: Row(
@@ -587,7 +587,7 @@ class _TopProducts extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 6),
                 decoration: BoxDecoration(
                   color: AppColors.primary.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(AppRadius.lg),
+                  borderRadius: BorderRadius.zero,
                 ),
                 child: Text(
                   showAll ? 'Tümü (${products.length})' : 'Top 10',
@@ -611,7 +611,7 @@ class _TopProducts extends StatelessWidget {
               padding: const EdgeInsets.all(AppSpacing.md),
               decoration: BoxDecoration(
                 color: AppColors.background.withValues(alpha: 0.5),
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.zero,
                 border: Border.all(color: AppColors.border, width: 1.5),
               ),
               child: Row(
@@ -622,7 +622,7 @@ class _TopProducts extends StatelessWidget {
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: i < 3 ? _medals[i] : const Color(0xFF4B5563),
-                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      borderRadius: BorderRadius.zero,
                     ),
                     child: Text(
                       i < 3 ? '${i + 1}' : '#${i + 1}',
@@ -674,7 +674,7 @@ class _Tag extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(color: AppColors.chip, borderRadius: BorderRadius.circular(AppRadius.md)),
+      decoration: BoxDecoration(color: AppColors.chip, borderRadius: BorderRadius.zero),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -707,7 +707,7 @@ class _Categories extends StatelessWidget {
               margin: const EdgeInsets.only(bottom: AppSpacing.md),
               padding: const EdgeInsets.all(AppSpacing.lg),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.zero,
                 border: Border.all(color: AppColors.border, width: 1.5),
               ),
               child: Column(
@@ -721,7 +721,7 @@ class _Categories extends StatelessWidget {
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           color: _palette[i % _palette.length],
-                          borderRadius: BorderRadius.circular(AppRadius.md),
+                          borderRadius: BorderRadius.zero,
                         ),
                         child: Text('${i + 1}',
                             style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
@@ -752,7 +752,7 @@ class _Categories extends StatelessWidget {
           if (categories.isNotEmpty)
             Container(
               padding: const EdgeInsets.all(AppSpacing.lg),
-              decoration: BoxDecoration(color: AppColors.chip, borderRadius: BorderRadius.circular(18)),
+              decoration: BoxDecoration(color: AppColors.chip, borderRadius: BorderRadius.zero),
               child: Row(
                 children: [
                   _Stat(label: 'Toplam Kategori', value: '${categories.length}'),
@@ -819,7 +819,7 @@ class _Hourly extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 6),
               decoration: BoxDecoration(
                 color: AppColors.red.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(AppRadius.lg),
+                borderRadius: BorderRadius.zero,
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -860,7 +860,7 @@ class _Hourly extends StatelessWidget {
                                 end: Alignment.bottomCenter,
                                 colors: [Color(0xFF22C9E0), Color(0xFFA5EEF8)],
                               ),
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius: BorderRadius.zero,
                             ),
                           ),
                           const SizedBox(height: 6),
@@ -894,7 +894,7 @@ class _StaffCard extends StatelessWidget {
               margin: const EdgeInsets.only(bottom: AppSpacing.md),
               padding: const EdgeInsets.all(AppSpacing.md),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.zero,
                 border: Border.all(color: AppColors.border, width: 1.5),
               ),
               child: Row(
@@ -978,7 +978,7 @@ class _TablesCard extends StatelessWidget {
               padding: const EdgeInsets.all(AppSpacing.lg),
               decoration: BoxDecoration(
                 color: Color.lerp(AppColors.blue, Colors.white, (i * 0.22).clamp(0.0, 0.75).toDouble()),
-                borderRadius: BorderRadius.circular(24),
+                borderRadius: BorderRadius.zero,
                 border: Border.all(color: AppColors.blue.withValues(alpha: 0.6), width: 2),
               ),
               child: Column(
@@ -998,7 +998,7 @@ class _TablesCard extends StatelessWidget {
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           color: i < 3 ? rankColors[i] : Colors.white54,
-                          borderRadius: BorderRadius.circular(AppRadius.sm),
+                          borderRadius: BorderRadius.zero,
                         ),
                         child: Text('${i + 1}',
                             style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
@@ -1055,7 +1055,7 @@ class _MethodsCard extends StatelessWidget {
               padding: const EdgeInsets.all(AppSpacing.lg),
               decoration: BoxDecoration(
                 color: AppColors.background.withValues(alpha: 0.5),
-                borderRadius: BorderRadius.circular(24),
+                borderRadius: BorderRadius.zero,
                 border: Border.all(color: AppColors.border, width: 1.5),
               ),
               child: Column(
@@ -1070,7 +1070,7 @@ class _MethodsCard extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 6),
                         decoration: BoxDecoration(
                           color: colors[i % colors.length],
-                          borderRadius: BorderRadius.circular(AppRadius.lg),
+                          borderRadius: BorderRadius.zero,
                         ),
                         child: Text(
                           '${total == 0 ? 0 : (m.amountKurus * 100 / total).round()}%',

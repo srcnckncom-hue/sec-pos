@@ -300,7 +300,7 @@ class _PrintersScreenState extends ConsumerState<PrintersScreen> {
                 margin: const EdgeInsets.only(bottom: AppSpacing.sm),
                 decoration: BoxDecoration(
                   color: AppColors.background.withValues(alpha: 0.6),
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.zero,
                   border: Border.all(color: AppColors.border, width: 1.5),
                 ),
                 child: ListTile(
@@ -503,7 +503,7 @@ class _CategoryRow extends StatelessWidget {
       child: Material(
         color: AppColors.background.withValues(alpha: 0.6),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.zero,
           side: const BorderSide(color: AppColors.border),
         ),
         child: ListTile(
@@ -739,7 +739,7 @@ class _SystemPrinterTile extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.sm, AppSpacing.sm),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.zero,
         border: Border.all(color: printer.isDefault ? AppColors.primary : AppColors.border, width: 1.5),
       ),
       child: Row(
@@ -805,7 +805,7 @@ class _WindowsPrinterPicker extends StatelessWidget {
         isExpanded: true,
         decoration: InputDecoration(
           labelText: 'Bilgisayardaki yazıcı',
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+          border: OutlineInputBorder(borderRadius: BorderRadius.zero),
         ),
         items: [
           for (final n in names)

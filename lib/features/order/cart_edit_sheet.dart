@@ -105,7 +105,7 @@ class _NumberPadState extends State<_NumberPad> {
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppColors.ink,
                         side: const BorderSide(color: Color(0xFF8E97A3)),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.zero),
                       ),
                       onPressed: () => _press(label),
                       child: Text(label, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w500)),
@@ -125,7 +125,7 @@ class _NumberPadState extends State<_NumberPad> {
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
             decoration: BoxDecoration(
               color: const Color(0xFFF1F2F5),
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.zero,
               border: Border.all(color: AppColors.border),
             ),
             child: Text(
@@ -145,7 +145,7 @@ class _NumberPadState extends State<_NumberPad> {
                 foregroundColor: AppColors.red,
                 backgroundColor: AppColors.red.withValues(alpha: 0.1),
                 side: BorderSide(color: AppColors.red.withValues(alpha: 0.35)),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.zero),
               ),
               onPressed: _delete,
               icon: const Icon(Icons.backspace_rounded),
@@ -242,7 +242,7 @@ class _CartLineEditorState extends State<_CartLineEditor> {
   @override
   Widget build(BuildContext context) {
     final item = widget.line.item;
-    final border = OutlineInputBorder(borderRadius: BorderRadius.circular(16));
+    final border = OutlineInputBorder(borderRadius: BorderRadius.zero);
     return AppSheet(
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -278,7 +278,7 @@ class _CartLineEditorState extends State<_CartLineEditor> {
                 child: OutlinedButton(
                   style: OutlinedButton.styleFrom(
                     padding: EdgeInsets.zero,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.zero),
                   ),
                   onPressed: _quantity > 1 ? () => setState(() => _quantity--) : null,
                   child: const Icon(Icons.remove_rounded, size: 30),
@@ -291,7 +291,7 @@ class _CartLineEditorState extends State<_CartLineEditor> {
                   child: OutlinedButton(
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppColors.ink,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.zero),
                     ),
                     onPressed: _pad,
                     child: Text('$_quantity', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
@@ -305,7 +305,7 @@ class _CartLineEditorState extends State<_CartLineEditor> {
                 child: FilledButton(
                   style: FilledButton.styleFrom(
                     padding: EdgeInsets.zero,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.zero),
                   ),
                   onPressed: _quantity < 999 ? () => setState(() => _quantity++) : null,
                   child: const Icon(Icons.add_rounded, size: 30),
@@ -326,7 +326,7 @@ class _CartLineEditorState extends State<_CartLineEditor> {
                         padding: EdgeInsets.zero,
                         backgroundColor: _quantity == n ? AppColors.primary : AppColors.primary.withValues(alpha: 0.12),
                         foregroundColor: _quantity == n ? Colors.white : AppColors.primaryDeep,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.zero),
                       ),
                       onPressed: () => setState(() => _quantity = n),
                       child: Text('$n', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
@@ -446,7 +446,7 @@ class _OrderLineEditorState extends State<_OrderLineEditor> {
             minimumSize: const Size(0, 44),
             foregroundColor: color ?? AppColors.ink,
             side: BorderSide(color: (color ?? AppColors.border).withValues(alpha: color == null ? 1 : 0.5)),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.zero),
           ),
           onPressed: () => Navigator.of(context).pop(OrderLineEdit(quantity: _line.quantity, action: id)),
           icon: Icon(icon, size: 18),
@@ -497,7 +497,7 @@ class _OrderLineEditorState extends State<_OrderLineEditor> {
                 child: OutlinedButton(
                   style: OutlinedButton.styleFrom(
                     padding: EdgeInsets.zero,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.zero),
                   ),
                   onPressed: _quantity > _minQuantity ? () => setState(() => _quantity--) : null,
                   child: const Icon(Icons.remove_rounded, size: 28),
@@ -510,7 +510,7 @@ class _OrderLineEditorState extends State<_OrderLineEditor> {
                   child: OutlinedButton(
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppColors.ink,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.zero),
                     ),
                     onPressed: _pad,
                     child: Text('$_quantity', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
@@ -524,7 +524,7 @@ class _OrderLineEditorState extends State<_OrderLineEditor> {
                 child: FilledButton(
                   style: FilledButton.styleFrom(
                     padding: EdgeInsets.zero,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.zero),
                   ),
                   onPressed: _quantity < 999 ? () => setState(() => _quantity++) : null,
                   child: const Icon(Icons.add_rounded, size: 28),
@@ -545,7 +545,7 @@ class _OrderLineEditorState extends State<_OrderLineEditor> {
                         padding: EdgeInsets.zero,
                         backgroundColor: _quantity == n ? AppColors.primary : AppColors.primary.withValues(alpha: 0.12),
                         foregroundColor: _quantity == n ? Colors.white : AppColors.primaryDeep,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.zero),
                       ),
                       onPressed: n < _minQuantity ? null : () => setState(() => _quantity = n),
                       child: Text('$n', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),

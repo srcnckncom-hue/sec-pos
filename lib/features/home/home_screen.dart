@@ -309,11 +309,11 @@ class _TableCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: isOpen ? null : AppColors.ink,
           gradient: isOpen ? AppColors.orangeGradient : null,
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.zero,
           boxShadow: isOpen ? AppColors.orangeGlow : null,
         ),
         child: InkWell(
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.zero,
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(builder: (_) => OrderScreen(table: table)),
           ),
@@ -357,7 +357,7 @@ class _TableCard extends StatelessWidget {
                         child: Container(
                           margin: const EdgeInsets.only(left: 4),
                           padding: const EdgeInsets.all(6),
-                          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
+                          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.zero),
                           child: Icon(callIcon(kind), size: 18, color: callColor(kind)),
                         ),
                       ),
@@ -369,7 +369,7 @@ class _TableCard extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 4),
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: 0.22),
-                      borderRadius: BorderRadius.circular(AppRadius.sm),
+                      borderRadius: BorderRadius.zero,
                     ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,

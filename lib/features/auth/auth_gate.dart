@@ -18,6 +18,8 @@ class AuthGate extends ConsumerWidget {
       value: userId,
       builder: (id) {
         if (id == null) return const LoginScreen();
+        // Kayıtlı oturum: önce giriş ekranı (tek dokunuşla devam).
+        if (!ref.watch(sessionUnlockedProvider)) return const LoginScreen(resume: true);
         final session = ref.watch(staffSessionProvider);
         return Scaffold(
           body: AsyncView(

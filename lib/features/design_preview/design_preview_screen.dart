@@ -161,7 +161,7 @@ class _ColorSwatches extends StatelessWidget {
                 height: 72,
                 decoration: BoxDecoration(
                   color: color,
-                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  borderRadius: BorderRadius.zero,
                   border: Border.all(color: theme.colorScheme.outlineVariant),
                 ),
               ),

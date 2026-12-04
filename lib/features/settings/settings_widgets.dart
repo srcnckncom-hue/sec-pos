@@ -40,7 +40,7 @@ class SettingsPage extends StatelessWidget {
                     padding: const EdgeInsets.all(AppSpacing.lg),
                     decoration: BoxDecoration(
                       color: Colors.white,
-                      borderRadius: BorderRadius.circular(24),
+                      borderRadius: BorderRadius.zero,
                       border: Border.all(color: AppColors.border),
                     ),
                     child: Row(
@@ -109,7 +109,7 @@ class SettingsSection extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpacing.xl),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.zero,
         border: Border.all(color: AppColors.border),
       ),
       child: Column(
@@ -177,7 +177,7 @@ class LabeledField extends StatelessWidget {
 
 InputDecoration roundedInput(String? hint) {
   OutlineInputBorder border(Color color, [double width = 1.5]) => OutlineInputBorder(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.zero,
         borderSide: BorderSide(color: color, width: width),
       );
   return InputDecoration(
@@ -240,7 +240,7 @@ class PickerField<T> extends StatelessWidget {
       child: Material(
         color: selected ? AppColors.primary.withValues(alpha: 0.10) : AppColors.background,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.lg),
+          borderRadius: BorderRadius.zero,
           side: BorderSide(color: selected ? AppColors.primary : AppColors.border, width: selected ? 2 : 1),
         ),
         child: ListTile(
@@ -263,7 +263,7 @@ class PickerField<T> extends StatelessWidget {
           Text(label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Color(0xFF374151))),
           const SizedBox(height: AppSpacing.sm),
           InkWell(
-            borderRadius: BorderRadius.circular(22),
+            borderRadius: BorderRadius.zero,
             onTap: () => _open(context),
             child: InputDecorator(
               decoration: roundedInput(null).copyWith(
@@ -296,12 +296,12 @@ class ToggleRow extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: AppSpacing.md),
       decoration: BoxDecoration(
         color: value ? AppColors.primary.withValues(alpha: 0.08) : AppColors.background.withValues(alpha: 0.6),
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.zero,
         border: Border.all(color: value ? AppColors.primary : AppColors.border, width: value ? 2 : 1.5),
       ),
       child: SwitchListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: 2),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.zero),
         title: Text(label, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
         subtitle: subtitle == null ? null : Text(subtitle!),
         value: value,
@@ -325,7 +325,7 @@ class CollapsibleCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: AppSpacing.lg),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.zero,
         border: Border.all(color: AppColors.border),
       ),
       clipBehavior: Clip.antiAlias,
@@ -356,7 +356,7 @@ class InfoBanner extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
         color: AppColors.primary.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.zero,
         border: Border.all(color: AppColors.primary.withValues(alpha: 0.35)),
       ),
       child: Row(
@@ -386,7 +386,7 @@ class SaveButton extends StatelessWidget {
       child: FilledButton.icon(
         onPressed: busy ? null : onPressed,
         style: FilledButton.styleFrom(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.zero),
           textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
         ),
         icon: busy

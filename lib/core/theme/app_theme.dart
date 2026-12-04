@@ -30,7 +30,7 @@ abstract final class AppTheme {
         : base.copyWith(primary: AppColors.primary, onPrimary: Colors.white);
 
     final buttonShape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(AppRadius.md),
+      borderRadius: BorderRadius.zero,
     );
     const buttonText = TextStyle(fontSize: 15, fontWeight: FontWeight.w600);
     const buttonMinSize = Size(64, AppSizes.touchTarget);
@@ -59,7 +59,7 @@ abstract final class AppTheme {
         margin: EdgeInsets.zero,
         color: isLight ? Colors.white : scheme.surfaceContainerHigh,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.lg),
+          borderRadius: BorderRadius.zero,
           side: BorderSide(color: scheme.outlineVariant),
         ),
       ),
@@ -77,6 +77,24 @@ abstract final class AppTheme {
           textStyle: buttonText,
         ),
       ),
+      // Köşeler düz (0 px): varsayılan yuvarlak bileşenler de.
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(shape: const RoundedRectangleBorder()),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: IconButton.styleFrom(shape: const RoundedRectangleBorder()),
+      ),
+      floatingActionButtonTheme: const FloatingActionButtonThemeData(shape: RoundedRectangleBorder()),
+      chipTheme: const ChipThemeData(shape: RoundedRectangleBorder()),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: SegmentedButton.styleFrom(shape: const RoundedRectangleBorder()),
+      ),
+      checkboxTheme: const CheckboxThemeData(shape: RoundedRectangleBorder()),
+      dialogTheme: const DialogThemeData(shape: RoundedRectangleBorder()),
+      bottomSheetTheme: const BottomSheetThemeData(shape: RoundedRectangleBorder()),
+      popupMenuTheme: const PopupMenuThemeData(shape: RoundedRectangleBorder()),
+      snackBarTheme: const SnackBarThemeData(shape: RoundedRectangleBorder()),
+      drawerTheme: const DrawerThemeData(shape: RoundedRectangleBorder()),
       extensions: <ThemeExtension<dynamic>>[
         isLight ? StatusColors.light : StatusColors.dark,
       ],

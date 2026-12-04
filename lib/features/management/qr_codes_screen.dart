@@ -126,7 +126,7 @@ class _QrCodesScreenState extends ConsumerState<QrCodesScreen> {
               padding: const EdgeInsets.all(AppSpacing.lg),
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(24),
+                borderRadius: BorderRadius.zero,
                 border: Border.all(color: AppColors.border),
               ),
               child: QrImageView(data: _url(table), size: 260, backgroundColor: Colors.white),
@@ -202,7 +202,7 @@ class _QrCodesScreenState extends ConsumerState<QrCodesScreen> {
                         margin: const EdgeInsets.only(bottom: AppSpacing.lg),
                         decoration: BoxDecoration(
                           color: Colors.white,
-                          borderRadius: BorderRadius.circular(24),
+                          borderRadius: BorderRadius.zero,
                           border: Border.all(color: AppColors.primary, width: 1.5),
                         ),
                         child: Row(
@@ -242,7 +242,7 @@ class _QrCodesScreenState extends ConsumerState<QrCodesScreen> {
                         margin: const EdgeInsets.only(bottom: AppSpacing.lg),
                         decoration: BoxDecoration(
                           color: Colors.white,
-                          borderRadius: BorderRadius.circular(24),
+                          borderRadius: BorderRadius.zero,
                           border: Border.all(color: AppColors.border),
                         ),
                         child: Column(
@@ -287,7 +287,7 @@ class _QrCodesScreenState extends ConsumerState<QrCodesScreen> {
                             padding: const EdgeInsets.all(AppSpacing.md),
                             decoration: BoxDecoration(
                               color: Colors.white,
-                              borderRadius: BorderRadius.circular(24),
+                              borderRadius: BorderRadius.zero,
                               border: Border.all(color: AppColors.border, width: 1.5),
                             ),
                             child: Column(

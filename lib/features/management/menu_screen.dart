@@ -292,7 +292,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
           padding: const EdgeInsets.all(AppSpacing.lg),
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(28),
+            borderRadius: BorderRadius.zero,
             border: Border.all(color: AppColors.border),
           ),
           child: Column(
@@ -390,7 +390,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
           height: 76,
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(28),
+            borderRadius: BorderRadius.zero,
             border: Border.all(color: AppColors.border),
           ),
           child: ListView(
@@ -481,12 +481,12 @@ class _ActionTile extends StatelessWidget {
         decoration: BoxDecoration(
           color: primary ? null : AppColors.background.withValues(alpha: 0.6),
           gradient: primary ? AppColors.orangeGradient : null,
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.zero,
           border: primary ? null : Border.all(color: AppColors.border, width: 1.5),
           boxShadow: primary ? AppColors.orangeGlow : null,
         ),
         child: InkWell(
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.zero,
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
@@ -535,7 +535,7 @@ class _FilterPill extends StatelessWidget {
           decoration: BoxDecoration(
             color: selected ? null : Colors.white,
             gradient: selected ? AppColors.orangeGradient : null,
-            borderRadius: BorderRadius.circular(30),
+            borderRadius: BorderRadius.zero,
             border: Border.all(color: selected ? Colors.transparent : AppColors.border, width: 2),
           ),
           child: Row(
@@ -580,7 +580,7 @@ class _ProductCard extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.zero,
         border: Border.all(
           color: item.isFavorite ? AppColors.primary.withValues(alpha: 0.6) : AppColors.border,
           width: 1.5,
@@ -598,7 +598,7 @@ class _ProductCard extends StatelessWidget {
                     child: GestureDetector(
                       onTap: onEdit,
                       child: ClipRRect(
-                        borderRadius: BorderRadius.circular(24),
+                        borderRadius: BorderRadius.zero,
                         child: Opacity(
                           opacity: item.available ? 1 : 0.45,
                           child: MenuImage(path: item.imagePath, name: item.name),
@@ -642,10 +642,10 @@ class _ProductCard extends StatelessWidget {
               child: Ink(
                 decoration: BoxDecoration(
                   gradient: AppColors.orangeGradient,
-                  borderRadius: BorderRadius.circular(22),
+                  borderRadius: BorderRadius.zero,
                 ),
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(22),
+                  borderRadius: BorderRadius.zero,
                   onTap: onEdit,
                   child: Center(
                     child: FittedBox(
@@ -678,7 +678,7 @@ class _ProductCard extends StatelessWidget {
                 backgroundColor: (item.available ? AppColors.green : AppColors.red).withValues(alpha: 0.08),
                 foregroundColor: item.available ? AppColors.green : AppColors.red,
                 side: BorderSide(color: (item.available ? AppColors.green : AppColors.red).withValues(alpha: 0.5)),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.zero),
                 textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
               ),
               icon: Icon(item.available ? Icons.check_circle_outline : Icons.remove_shopping_cart_outlined, size: 18),
@@ -704,13 +704,13 @@ class _ProductRow extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: AppSpacing.sm),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.zero,
         border: Border.all(color: AppColors.border),
       ),
       child: ListTile(
         onTap: onEdit,
         leading: ClipRRect(
-          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderRadius: BorderRadius.zero,
           child: SizedBox(width: 48, height: 48, child: MenuImage(path: item.imagePath, name: item.name)),
         ),
         title: Row(
@@ -788,12 +788,12 @@ class CategoriesScreen extends ConsumerWidget {
               margin: EdgeInsets.only(left: child ? AppSpacing.xl : 0, bottom: AppSpacing.sm),
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.zero,
                 border: Border.all(color: AppColors.border),
               ),
               child: ListTile(
                 leading: ClipRRect(
-                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  borderRadius: BorderRadius.zero,
                   child: SizedBox(width: 44, height: 44, child: MenuImage(path: c.imagePath, name: c.name)),
                 ),
                 title: Text(c.name, style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -976,7 +976,7 @@ class _PhotoFieldState extends State<_PhotoField> {
     return Row(
       children: [
         ClipRRect(
-          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderRadius: BorderRadius.zero,
           child: SizedBox(
             width: 72,
             height: 72,

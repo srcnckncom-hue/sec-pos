@@ -184,7 +184,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
                     padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
                     decoration: BoxDecoration(
                       gradient: AppColors.orangeGradient,
-                      borderRadius: BorderRadius.circular(28),
+                      borderRadius: BorderRadius.zero,
                       boxShadow: AppColors.orangeGlow,
                     ),
                     child: Column(
@@ -322,7 +322,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
                         padding: const EdgeInsets.all(AppSpacing.lg),
                         decoration: BoxDecoration(
                           color: (change >= 0 ? AppColors.green : AppColors.red).withValues(alpha: 0.10),
-                          borderRadius: BorderRadius.circular(22),
+                          borderRadius: BorderRadius.zero,
                           border: Border.all(color: change >= 0 ? AppColors.green : AppColors.red, width: 1.5),
                         ),
                         child: Row(
@@ -395,7 +395,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
                 child: FilledButton.icon(
                   onPressed: _submit,
                   style: FilledButton.styleFrom(
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.zero),
                     textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                   ),
                   icon: Icon(_method == null ? Icons.check_circle : _kindIcon(_method!.kind)),
@@ -442,7 +442,7 @@ class _MethodCard extends StatelessWidget {
     return Material(
       color: selected ? AppColors.primary.withValues(alpha: 0.10) : AppColors.background,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.zero,
         side: BorderSide(color: selected ? AppColors.primary : AppColors.border, width: selected ? 2.5 : 1.5),
       ),
       clipBehavior: Clip.antiAlias,
@@ -501,7 +501,7 @@ class _QuickChip extends StatelessWidget {
         decoration: BoxDecoration(
           color: selected ? null : AppColors.background,
           gradient: selected ? AppColors.orangeGradient : null,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
+          borderRadius: BorderRadius.zero,
           border: Border.all(color: selected ? Colors.transparent : AppColors.border, width: 1.5),
         ),
         child: Text(
@@ -529,7 +529,7 @@ class _Stepper extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: AppColors.background,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
+        borderRadius: BorderRadius.zero,
         border: Border.all(color: AppColors.border, width: 1.5),
       ),
       child: Row(

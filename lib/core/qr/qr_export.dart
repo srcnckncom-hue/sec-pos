@@ -98,7 +98,7 @@ Future<Uint8List> tablesQrPdf({required String businessName, required List<QrPdf
                 padding: const pw.EdgeInsets.all(10),
                 decoration: pw.BoxDecoration(
                   border: pw.Border.all(color: PdfColors.grey400, width: 0.8),
-                  borderRadius: const pw.BorderRadius.all(pw.Radius.circular(10)),
+                  borderRadius: const pw.BorderRadius.zero,
                 ),
                 child: pw.Column(
                   children: [

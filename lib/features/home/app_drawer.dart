@@ -107,7 +107,7 @@ class AppMenu extends ConsumerWidget {
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       gradient: AppColors.orangeGradient,
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.zero,
                     ),
                     child: Text(
                       name.isEmpty ? 'S' : name[0].toUpperCase(),
@@ -175,9 +175,9 @@ class _MenuTile extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 4),
       child: Material(
         color: selected ? AppColors.primary.withValues(alpha: 0.12) : Colors.transparent,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.zero,
         child: InkWell(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.zero,
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 13),

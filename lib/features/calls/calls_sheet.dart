@@ -176,7 +176,7 @@ class CallCard extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.zero,
         border: Border.all(color: color.withValues(alpha: 0.5), width: 1.5),
       ),
       child: Column(
@@ -187,7 +187,7 @@ class CallCard extends StatelessWidget {
               Container(
                 width: 40,
                 height: 40,
-                decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
+                decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.zero),
                 child: Icon(callIcon(call.kind), color: color),
               ),
               const SizedBox(width: AppSpacing.md),

@@ -24,7 +24,7 @@ Future<T?> showAppSheet<T>({
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.white,
         insetPadding: const EdgeInsets.symmetric(horizontal: 40, vertical: 32),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.zero),
         clipBehavior: Clip.antiAlias,
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: maxWidth),
@@ -43,7 +43,7 @@ Future<T?> showAppSheet<T>({
     showDragHandle: true,
     backgroundColor: Colors.white,
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      borderRadius: BorderRadius.zero,
     ),
     builder: (sheetContext) => Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(sheetContext).viewInsets.bottom),
@@ -126,11 +126,11 @@ class SheetCloseButton extends StatelessWidget {
       child: Material(
         color: AppColors.background,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderRadius: BorderRadius.zero,
           side: const BorderSide(color: AppColors.border),
         ),
         child: InkWell(
-          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderRadius: BorderRadius.zero,
           onTap: onPressed,
           child: const Icon(Icons.close, color: AppColors.muted),
         ),
@@ -217,7 +217,7 @@ class _Toast extends StatelessWidget {
             color: Colors.white,
             elevation: 8,
             shadowColor: Colors.black26,
-            borderRadius: BorderRadius.circular(AppRadius.lg),
+            borderRadius: BorderRadius.zero,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md + 2),
               child: Row(
@@ -404,7 +404,7 @@ class _ReorderSheetState<T> extends State<_ReorderSheet<T>> {
                   margin: const EdgeInsets.only(bottom: AppSpacing.sm),
                   decoration: BoxDecoration(
                     color: AppColors.background,
-                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    borderRadius: BorderRadius.zero,
                     border: Border.all(color: AppColors.border),
                   ),
                   child: ListTile(

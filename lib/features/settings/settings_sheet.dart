@@ -156,7 +156,7 @@ class _TileState extends ConsumerState<_Tile> {
         padding: const EdgeInsets.all(AppSpacing.sm),
         decoration: BoxDecoration(
           color: active ? AppColors.primary.withValues(alpha: 0.10) : AppColors.background.withValues(alpha: 0.6),
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.zero,
           border: Border.all(color: active ? AppColors.primary : AppColors.border, width: active ? 2 : 1.5),
         ),
         child: Column(
@@ -168,7 +168,7 @@ class _TileState extends ConsumerState<_Tile> {
               decoration: BoxDecoration(
                 color: active ? null : AppColors.chip,
                 gradient: active ? AppColors.orangeGradient : null,
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.zero,
                 boxShadow: active ? AppColors.orangeGlow : null,
               ),
               child: Icon(
