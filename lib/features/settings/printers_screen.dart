@@ -16,8 +16,8 @@ import '../../data/providers.dart';
 import '../../data/settings_data.dart';
 import '../auth/session.dart';
 import 'settings_widgets.dart';
+import '../printing/print_dispatch.dart';
 
-const _deviceAutoPrintKey = 'device_manages_auto_print';
 
 /// Yazıcılar: yazıcı listesi, kategoriye göre yazıcı atama, otomatik
 /// yazdırma seçimleri ve fiş ayarları. (Cihazdan yazıcıya gerçek çıktı
@@ -47,7 +47,7 @@ class _PrintersScreenState extends ConsumerState<PrintersScreen> {
   void initState() {
     super.initState();
     SharedPreferences.getInstance().then((p) {
-      if (mounted) setState(() => _deviceAuto = p.getBool(_deviceAutoPrintKey) ?? false);
+      if (mounted) setState(() => _deviceAuto = p.getBool(deviceAutoPrintKey) ?? false);
     });
     _loadSystemPrinters();
   }
@@ -410,8 +410,7 @@ class _PrintersScreenState extends ConsumerState<PrintersScreen> {
               value: _deviceAuto,
               onChanged: (v) async {
                 setState(() => _deviceAuto = v);
-                final prefs = await SharedPreferences.getInstance();
-                await prefs.setBool(_deviceAutoPrintKey, v);
+                await setAutoPrintFlag(v);
               },
             ),
           ],

@@ -23,6 +23,7 @@ import '../../core/widgets/qr_source_chip.dart';
 import 'cart_edit_sheet.dart';
 import '../../core/printing/print_service.dart';
 import '../../data/settings_data.dart';
+import '../printing/print_dispatch.dart';
 
 const _favorites = '__favoriler__';
 
@@ -215,7 +216,18 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
       _selectedOrderId = orderId;
     }, success: 'Sipariş gönderildi');
     if (ok && mounted) {
+      // Mutfak / bar fişleri (kategoriye atanmış yazıcılara).
+      final note = await printKitchenTickets(
+        ref,
+        tableLabel: _tableLabel,
+        lines: [
+          for (final l in lines)
+            (l.item, TicketLine(name: l.item.name, quantity: l.quantity, note: l.note, extraKurus: l.extraKurus)),
+        ],
+      ).catchError((Object e) => 'Fiş basılamadı: $e');
+      if (!mounted) return;
       setState(_cart.clear);
+      if (note != null) showMessage(context, note);
       Navigator.of(context).pop();
     }
   }
@@ -305,22 +317,40 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
         return;
       }
       final business = await ref.read(businessProvider.future);
-      final areas = {for (final a in ref.read(areasProvider).value ?? const <Area>[]) a.id: a.name};
+      final session = ref.read(staffSessionProvider).value;
       final bytes = billReceipt(
         business: business,
         settings: settings,
-        tableLabel: tableLabel(widget.table, areas),
+        tableLabel: _tableLabel,
         order: order,
         paperWidth: printer.paperWidth,
         closed: closed,
         staffName: ref.read(staffSessionProvider).value?.fullName,
         paidNow: paidNow,
       );
-      await sendToPrinter(printer, bytes, doc: closed ? 'Hesap' : 'Adisyon');
-      if (!automatic && mounted) showMessage(context, '"${printer.name}" yazıcısına gönderildi');
+      final outcome = await dispatchPrint(
+        printer: printer,
+        bytes: bytes,
+        businessId: business.id,
+        staffId: session?.staffId,
+        title: '${closed ? 'Hesap' : 'Adisyon'} · $_tableLabel',
+      );
+      if (!automatic && mounted) {
+        showMessage(
+          context,
+          outcome == PrintOutcome.printed
+              ? '"${printer.name}" yazıcısına gönderildi'
+              : '"${printer.name}" yazıcı kuyruğuna gönderildi',
+        );
+      }
     } catch (e) {
       if (mounted) showMessage(context, 'Fiş yazdırılamadı: $e');
     }
+  }
+
+  String get _tableLabel {
+    final areas = {for (final a in ref.read(areasProvider).value ?? const <Area>[]) a.id: a.name};
+    return tableLabel(widget.table, areas);
   }
 
   Future<void> _afterClose() async {

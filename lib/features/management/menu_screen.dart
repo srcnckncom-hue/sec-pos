@@ -14,6 +14,7 @@ import '../../data/models.dart';
 import '../../data/providers.dart';
 import '../auth/session.dart';
 import '../../core/widgets/stock_badge.dart';
+import '../../data/settings_data.dart';
 
 // Siparişin mutfağa/bara yönlendirilmesi burada sorulmaz; yazıcı ayarlarından
 // (Ayarlar > Yazıcılar > Kategoriye göre yazıcı) belirlenir.
@@ -46,6 +47,12 @@ Future<void> _editCategory(
   String? parentId,
   int nextOrder = 0,
 }) async {
+  final printers = await ref.read(printersProvider.future).catchError((_) => const <Printer>[]);
+  final assigned = category == null
+      ? const <String>{}
+      : (await ref.read(categoryPrintersProvider.future).catchError((_) => const <String, Set<String>>{}))[category.id] ??
+          const <String>{};
+  if (!context.mounted) return;
   final result = await showAppSheet<_CategoryEdit>(
     context: context,
     builder: (_) => _CategoryDialog(
@@ -53,23 +60,40 @@ Future<void> _editCategory(
       all: all,
       parentId: category?.parentId ?? parentId,
       businessId: _bizId(ref),
+      printers: printers,
+      printerIds: assigned,
     ),
   );
   if (result == null || !context.mounted) return;
   final values = {'name': result.name, 'parent_id': result.parentId, 'image_path': result.imagePath};
+  final businessId = _bizId(ref);
   final ok = await runAction(context, () async {
+    String categoryId;
     if (category == null) {
-      await supabase.from('menu_categories').insert({
-        ...values,
-        'business_id': _bizId(ref),
-        'sort_order': nextOrder,
-      });
+      final row = await supabase
+          .from('menu_categories')
+          .insert({...values, 'business_id': businessId, 'sort_order': nextOrder})
+          .select('id')
+          .single();
+      categoryId = row['id'] as String;
     } else {
+      categoryId = category.id;
       await supabase.from('menu_categories').update(values).eq('id', category.id);
       if (category.imagePath != result.imagePath) await deleteMenuImage(category.imagePath);
     }
+    if (category == null || result.printerIds.length != assigned.length || !result.printerIds.containsAll(assigned)) {
+      await supabase.from('category_printers').delete().eq('category_id', categoryId);
+      if (result.printerIds.isNotEmpty) {
+        await supabase.from('category_printers').insert([
+          for (final id in result.printerIds) {'category_id': categoryId, 'printer_id': id, 'business_id': businessId},
+        ]);
+      }
+    }
   }, success: 'Kategori kaydedildi');
-  if (ok) _reloadMenu(ref);
+  if (ok) {
+    _reloadMenu(ref);
+    ref.invalidate(categoryPrintersProvider);
+  }
 }
 
 Future<void> _deleteCategory(
@@ -289,7 +313,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
       children: [
         // İşlem düğmeleri
         Container(
-          padding: const EdgeInsets.all(AppSpacing.lg),
+          padding: const EdgeInsets.all(AppSpacing.md),
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.zero,
@@ -297,13 +321,16 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
           ),
           child: Column(
             children: [
-              GridView.count(
-                crossAxisCount: 2,
+              // Sabit yükseklikte düğmeler: telefonda 2, bilgisayarda 5-6 sütun.
+              GridView(
+                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                  maxCrossAxisExtent: 220,
+                  mainAxisExtent: 44,
+                  mainAxisSpacing: AppSpacing.sm,
+                  crossAxisSpacing: AppSpacing.sm,
+                ),
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
-                mainAxisSpacing: AppSpacing.sm,
-                crossAxisSpacing: AppSpacing.sm,
-                childAspectRatio: 3.4,
                 children: [
                   _ActionTile(
                     icon: Icons.add,
@@ -378,7 +405,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
                 children: [
                   const Icon(Icons.inventory_2_rounded, color: AppColors.primary, size: 20),
                   const SizedBox(width: 6),
-                  Text('${items.length} Toplam Ürün', style: const TextStyle(fontSize: 16, color: AppColors.muted)),
+                  Text('${items.length} Toplam Ürün', style: const TextStyle(fontSize: 13, color: AppColors.muted)),
                 ],
               ),
             ],
@@ -387,7 +414,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
         const SizedBox(height: AppSpacing.lg),
         // Kategori filtreleri
         Container(
-          height: 76,
+          height: 56,
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.zero,
@@ -395,7 +422,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
           ),
           child: ListView(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.md),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.sm),
             children: [
               _FilterPill(label: 'Tümü', selected: _filter == _all, onTap: () => setState(() => _filter = _all)),
               _FilterPill(
@@ -495,13 +522,13 @@ class _ActionTile extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(icon, color: primary ? Colors.white : AppColors.ink),
+                  Icon(icon, size: 18, color: primary ? Colors.white : AppColors.ink),
                   const SizedBox(width: 8),
                   Text(
                     label,
                     style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
                       color: primary ? Colors.white : AppColors.ink,
                     ),
                   ),
@@ -530,7 +557,7 @@ class _FilterPill extends StatelessWidget {
       child: GestureDetector(
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: selected ? null : Colors.white,
@@ -542,14 +569,14 @@ class _FilterPill extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (icon != null) ...[
-                Icon(icon, size: 20, color: selected ? Colors.white : AppColors.ink),
+                Icon(icon, size: 16, color: selected ? Colors.white : AppColors.ink),
                 const SizedBox(width: 6),
               ],
               Text(
                 label,
                 style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
                   color: selected ? Colors.white : AppColors.ink,
                 ),
               ),
@@ -1009,11 +1036,19 @@ class _PhotoFieldState extends State<_PhotoField> {
 }
 
 class _CategoryEdit {
-  const _CategoryEdit({required this.name, required this.parentId, required this.imagePath});
+  const _CategoryEdit({
+    required this.name,
+    required this.parentId,
+    required this.imagePath,
+    required this.printerIds,
+  });
 
   final String name;
   final String? parentId;
   final String? imagePath;
+
+  /// Siparişi gönderince fişin çıkacağı yazıcılar (mutfak, bar...).
+  final Set<String> printerIds;
 }
 
 class _CategoryDialog extends StatefulWidget {
@@ -1022,12 +1057,16 @@ class _CategoryDialog extends StatefulWidget {
     required this.all,
     required this.parentId,
     required this.businessId,
+    this.printers = const [],
+    this.printerIds = const {},
   });
 
   final MenuCategory? category;
   final List<MenuCategory> all;
   final String? parentId;
   final String businessId;
+  final List<Printer> printers;
+  final Set<String> printerIds;
 
   @override
   State<_CategoryDialog> createState() => _CategoryDialogState();
@@ -1037,6 +1076,7 @@ class _CategoryDialogState extends State<_CategoryDialog> {
   late final _name = TextEditingController(text: widget.category?.name ?? '');
   late String? _parentId = widget.parentId;
   late String? _imagePath = widget.category?.imagePath;
+  late final Set<String> _printerIds = {...widget.printerIds};
 
   @override
   void dispose() {
@@ -1047,7 +1087,9 @@ class _CategoryDialogState extends State<_CategoryDialog> {
   void _submit() {
     final name = _name.text.trim();
     if (name.isEmpty) return;
-    Navigator.of(context).pop(_CategoryEdit(name: name, parentId: _parentId, imagePath: _imagePath));
+    Navigator.of(context).pop(
+      _CategoryEdit(name: name, parentId: _parentId, imagePath: _imagePath, printerIds: _printerIds),
+    );
   }
 
   @override
@@ -1085,6 +1127,31 @@ class _CategoryDialogState extends State<_CategoryDialog> {
               ],
               onChanged: (v) => setState(() => _parentId = v),
             ),
+            const SizedBox(height: AppSpacing.lg),
+            const Text('Fiş yazıcısı (siparişi gönderince)', style: TextStyle(fontWeight: FontWeight.w600)),
+            const SizedBox(height: AppSpacing.xs),
+            if (widget.printers.isEmpty)
+              const Text('Yazıcı yok. Ayarlar > Yazıcılar bölümünden ekleyin.', style: TextStyle(color: AppColors.muted))
+            else ...[
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
+                children: [
+                  for (final p in widget.printers)
+                    FilterChip(
+                      label: Text(p.name),
+                      selected: _printerIds.contains(p.id),
+                      onSelected: (v) => setState(() => v ? _printerIds.add(p.id) : _printerIds.remove(p.id)),
+                    ),
+                ],
+              ),
+              if (_parentId != null && _printerIds.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.only(top: AppSpacing.xs),
+                  child: Text('Seçilmezse üst kategorinin yazıcısı kullanılır.',
+                      style: TextStyle(color: AppColors.muted, fontSize: 12)),
+                ),
+            ],
             const SizedBox(height: AppSpacing.lg),
             _PhotoField(
               path: _imagePath,

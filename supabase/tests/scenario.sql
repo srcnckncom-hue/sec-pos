@@ -556,5 +556,26 @@ select name = 'Admin Verdi' as admin_ad from public.businesses where id = :'biz_
   select 1/0 as test_basarisiz;
 \endif
 
+-- Yazdırma kuyruğu: işletme kendi yazıcısına iş bırakır; başka işletme göremez.
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+insert into public.printers (business_id, name, connection, address) values (:'biz_b', 'Mutfak', 'windows', 'EPSON') returning id as b_printer \gset
+insert into public.print_jobs (business_id, printer_id, title, data_base64) values (:'biz_b', :'b_printer', 'Mutfak', 'G0A=');
+update public.print_jobs set status = 'printing' where status = 'pending';
+select count(*) = 1 as kuyruk_ok from public.print_jobs where status = 'printing' \gset
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+select count(*) = 0 as kuyruk_izole from public.print_jobs \gset
+reset role;
+\if :kuyruk_ok
+\else
+  \echo 'HATA: yazdırma kuyruğu'
+  select 1/0 as test_basarisiz;
+\endif
+\if :kuyruk_izole
+\else
+  \echo 'HATA: kuyruk işletme ayrımı'
+  select 1/0 as test_basarisiz;
+\endif
+
 select action, entity from public.audit_log order by id;
 \echo 'TÜM TESTLER GEÇTİ'

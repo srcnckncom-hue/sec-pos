@@ -17,6 +17,8 @@ import '../calls/calls_sheet.dart';
 import '../auth/session.dart';
 import '../order/order_screen.dart';
 import 'app_drawer.dart';
+import '../../data/settings_data.dart';
+import '../printing/print_dispatch.dart';
 
 /// Ana ekran: üstte menü, rozet, masa arama; altında hap sekmeler
 /// (ilk sekme açık masalar, sonra bölümler); masa kartları.
@@ -44,6 +46,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     super.initState();
     final session = ref.read(staffSessionProvider).value;
     if (session != null) {
+      // Bu cihaz yazdırmaları yönetiyorsa kuyruktaki fişleri basar.
+      _businessId = session.businessId;
+      autoPrintDevice.addListener(_syncPrintWorker);
+      loadAutoPrintFlag().then((_) => _syncPrintWorker());
       _subscription = OrderChangesSubscription(
         channelName: 'home-${session.businessId}',
         businessId: session.businessId,
@@ -67,8 +73,27 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
   }
 
+  String? _businessId;
+  PrintQueueWorker? _printWorker;
+
+  void _syncPrintWorker() {
+    final businessId = _businessId;
+    if (!mounted || businessId == null) return;
+    if (autoPrintDevice.value && _printWorker == null) {
+      _printWorker = PrintQueueWorker(
+        businessId: businessId,
+        printers: () => ref.read(printersProvider.future),
+      )..start();
+    } else if (!autoPrintDevice.value && _printWorker != null) {
+      _printWorker!.stop();
+      _printWorker = null;
+    }
+  }
+
   @override
   void dispose() {
+    autoPrintDevice.removeListener(_syncPrintWorker);
+    _printWorker?.stop();
     _subscription?.close();
     _calls?.close();
     _search.dispose();

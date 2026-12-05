@@ -20,8 +20,9 @@ enum CallKind {
 }
 
 class CallItem {
-  const CallItem({required this.name, required this.quantity, required this.unitPriceKurus});
+  const CallItem({required this.name, required this.quantity, required this.unitPriceKurus, this.menuItemId});
 
+  final String? menuItemId;
   final String name;
   final int quantity;
   final int unitPriceKurus;
@@ -51,6 +52,7 @@ class TableCall {
               name: '${i['name'] ?? ''}',
               quantity: (i['quantity'] as num?)?.toInt() ?? 0,
               unitPriceKurus: (i['unit_price_kurus'] as num?)?.toInt() ?? 0,
+              menuItemId: i['menu_item_id'] as String?,
             ),
       ],
       totalKurus: (row['total_kurus'] as num?)?.toInt() ?? 0,

@@ -41,6 +41,26 @@ Future<void> sendToPrinter(Printer printer, Uint8List bytes, {String doc = 'SEC 
   }
 }
 
+/// Bu cihaz yazıcıya doğrudan yazdırabilir mi? Değilse iş kuyruğa bırakılır
+/// ve "otomatik yazdırmaları yöneten" cihaz basar.
+bool canPrintDirect(Printer printer) {
+  switch (printer.connection) {
+    case 'network':
+      return (printer.address ?? '').trim().isNotEmpty;
+    case 'windows':
+      if (!canUseSystemPrinters) return false;
+      final device = printer.deviceName?.trim();
+      if (device == null || device.isEmpty) return true;
+      try {
+        return device.toLowerCase() == Platform.localHostname.trim().toLowerCase();
+      } catch (_) {
+        return true;
+      }
+    default:
+      return false;
+  }
+}
+
 class PrintException implements Exception {
   const PrintException(this.message);
 
@@ -119,6 +139,59 @@ Uint8List billReceipt({
   }
   p
     ..text('Mali değeri yoktur')
+    ..feed(4)
+    ..cut();
+  return p.build();
+}
+
+/// Mutfak / bar fişi satırı.
+class TicketLine {
+  const TicketLine({required this.name, required this.quantity, this.note, this.extraKurus = 0});
+
+  final String name;
+  final int quantity;
+  final String? note;
+  final int extraKurus;
+}
+
+/// Mutfak / bar fişi: fiyatsız, büyük yazı; yazıcı adı başlıkta.
+Uint8List kitchenTicket({
+  required String printerName,
+  required String tableLabel,
+  required List<TicketLine> lines,
+  required int paperWidth,
+  String? staffName,
+  String? source,
+  bool hideNotes = false,
+}) {
+  final now = DateTime.now();
+  String two(int v) => v.toString().padLeft(2, '0');
+  final p = EscPos(paperWidth: paperWidth)
+    ..init()
+    ..align('center')
+    ..bold(true)
+    ..text(printerName.toUpperCase())
+    ..size(2)
+    ..text(tableLabel)
+    ..size(1)
+    ..bold(false)
+    ..text('${two(now.hour)}:${two(now.minute)}  ${two(now.day)}.${two(now.month)}.${now.year}');
+  if (staffName != null || source != null) p.text([?source, ?staffName].join(' · '));
+  p
+    ..align('left')
+    ..line();
+  for (final l in lines) {
+    p
+      ..bold(true)
+      ..size(2)
+      ..text('${l.quantity} x ${l.name}')
+      ..size(1)
+      ..bold(false);
+    if (l.extraKurus > 0) p.text('   + ekstra ${_tl(l.extraKurus)}');
+    if (!hideNotes && l.note != null && l.note!.trim().isNotEmpty) p.text('   NOT: ${l.note!.trim()}');
+  }
+  p
+    ..line()
     ..feed(4)
     ..cut();
   return p.build();

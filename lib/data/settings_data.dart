@@ -74,6 +74,7 @@ class Printer {
     required this.address,
     required this.port,
     required this.paperWidth,
+    this.deviceName,
   });
 
   factory Printer.fromRow(DbRow row) => Printer(
@@ -83,6 +84,7 @@ class Printer {
         address: row['address'] as String?,
         port: _int(row['port'], 9100),
         paperWidth: _int(row['paper_width'], 80),
+        deviceName: row['device_name'] as String?,
       );
 
   final String id;
@@ -91,6 +93,9 @@ class Printer {
   final String? address;
   final int port;
   final int paperWidth;
+
+  /// Windows yazıcısı: kurulu olduğu bilgisayarın adı.
+  final String? deviceName;
 
   String get connectionLabel => switch (connection) {
         'bluetooth' => 'Bluetooth',

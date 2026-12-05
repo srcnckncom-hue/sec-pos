@@ -8,6 +8,8 @@ import '../../core/widgets/dialogs.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
 import '../../data/table_calls.dart';
+import '../printing/print_dispatch.dart';
+import '../../core/printing/print_service.dart';
 
 IconData callIcon(CallKind kind) => switch (kind) {
       CallKind.waiter => Icons.notifications_active_rounded,
@@ -80,6 +82,25 @@ class _QrRequestsListState extends ConsumerState<QrRequestsList> {
     }
   }
 
+  /// Onaylanan QR siparişinin mutfak / bar fişleri.
+  Future<void> _printQr(TableCall call, String label) async {
+    final items = {for (final i in await ref.read(menuItemsProvider.future)) i.id: i};
+    final note = await printKitchenTickets(
+      ref,
+      tableLabel: label,
+      source: 'QR sipariş',
+      lines: [
+        for (final (index, ci) in call.items.indexed)
+          if (items[ci.menuItemId] != null)
+            (
+              items[ci.menuItemId]!,
+              TicketLine(name: ci.name, quantity: ci.quantity, note: index == 0 ? call.note : null),
+            ),
+      ],
+    ).catchError((Object e) => 'Fiş basılamadı: $e');
+    if (note != null && mounted) showMessage(context, note);
+  }
+
   @override
   Widget build(BuildContext context) {
     final calls = (ref.watch(openCallsProvider).value ?? const <TableCall>[])
@@ -114,7 +135,10 @@ class _QrRequestsListState extends ConsumerState<QrRequestsList> {
           tableName: tables[c.tableId] ?? 'Masa',
           busy: _busy.contains(c.id),
           onDone: () => _run(c.id, () => resolveCall(c.id), 'İstek kapatıldı'),
-          onAccept: () => _run(c.id, () => acceptQrOrder(c.id), '${tables[c.tableId] ?? 'Masa'} adisyonuna yazıldı'),
+          onAccept: () => _run(c.id, () async {
+            await acceptQrOrder(c.id);
+            await _printQr(c, tables[c.tableId] ?? 'Masa');
+          }, '${tables[c.tableId] ?? 'Masa'} adisyonuna yazıldı'),
           onReject: () => _run(c.id, () => resolveCall(c.id, reject: true), 'Sipariş reddedildi'),
         );
 
