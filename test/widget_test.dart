@@ -9,7 +9,7 @@ void main() {
   testWidgets('Sunucu ayarı yoksa uyarı ekranı açılır', (tester) async {
     await tester.pumpWidget(const ProviderScope(child: SecPosApp()));
 
-    expect(find.text('SEC POS'), findsOneWidget);
+    expect(find.text('SEC ADİSYON'), findsOneWidget);
     expect(find.textContaining('Ayar eksik'), findsOneWidget);
   });
 
