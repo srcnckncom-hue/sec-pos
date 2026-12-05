@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/supabase/supabase.dart';
 import '../../core/text/normalize.dart';
 import '../../core/theme/app_spacing.dart';
+import '../desktop/desktop_theme.dart';
 import 'session.dart';
 
 /// Giriş ekranı. [resume]: cihazda kayıtlı oturum var; bilgiler gösterilir,
@@ -129,111 +130,233 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final wide = MediaQuery.sizeOf(context).width >= 1000;
+    final form = _form(context);
     return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(AppSpacing.xl),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 400),
-              child: Form(
-                key: _formKey,
-                child: AutofillGroup(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        'SEC POS',
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.headlineMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: theme.colorScheme.primary,
+      body: DecoratedBox(
+        decoration: const BoxDecoration(gradient: DeskColors.frame),
+        child: Stack(
+          children: [
+            // Arka planda yumuşak ışık halkaları.
+            Positioned(right: -120, top: -80, child: _Glow(size: 380, color: Colors.white.withValues(alpha: 0.07))),
+            Positioned(left: -90, bottom: -110, child: _Glow(size: 320, color: DeskColors.pink.withValues(alpha: 0.35))),
+            SafeArea(
+              child: Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(AppSpacing.xl),
+                  child: wide
+                      ? ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 1000),
+                          child: Row(
+                            children: [
+                              const Expanded(child: _BrandSide()),
+                              const SizedBox(width: 64),
+                              SizedBox(width: 420, child: form),
+                            ],
+                          ),
+                        )
+                      : ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 420),
+                          child: Column(
+                            children: [
+                              const _BrandMark(),
+                              const SizedBox(height: 28),
+                              form,
+                            ],
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: AppSpacing.xxl),
-                      TextFormField(
-                        controller: _code,
-                        decoration: const InputDecoration(
-                          labelText: 'İşletme kodu',
-                          prefixIcon: Icon(Icons.storefront_outlined),
-                        ),
-                        autocorrect: false,
-                        textInputAction: TextInputAction.next,
-                        validator: (v) => isValidBusinessCode(normalizeBusinessCode(v ?? ''))
-                            ? null
-                            : 'İşletme kodunu yazın',
-                      ),
-                      const SizedBox(height: AppSpacing.lg),
-                      TextFormField(
-                        controller: _username,
-                        decoration: const InputDecoration(
-                          labelText: 'Kullanıcı adı',
-                          prefixIcon: Icon(Icons.person_outline),
-                        ),
-                        autocorrect: false,
-                        autofillHints: const [AutofillHints.username],
-                        textInputAction: TextInputAction.next,
-                        validator: (v) => isValidUsername(normalizeUsername(v ?? ''))
-                            ? null
-                            : 'Kullanıcı adını yazın',
-                      ),
-                      const SizedBox(height: AppSpacing.lg),
-                      TextFormField(
-                        controller: _password,
-                        obscureText: _obscure || _useSaved,
-                        obscuringCharacter: '•',
-                        decoration: InputDecoration(
-                          labelText: 'Şifre',
-                          helperText: _useSaved ? 'Kayıtlı oturum: doğrudan "Giriş yap"a basın' : null,
-                          prefixIcon: const Icon(Icons.lock_outline),
-                          suffixIcon: _useSaved
-                              ? null
-                              : IconButton(
-                                  icon: Icon(_obscure ? Icons.visibility : Icons.visibility_off),
-                                  onPressed: () => setState(() => _obscure = !_obscure),
-                                ),
-                        ),
-                        autofillHints: const [AutofillHints.password],
-                        onFieldSubmitted: (_) => _submit(),
-                        validator: (v) => (v ?? '').isEmpty ? 'Şifreyi yazın' : null,
-                      ),
-                      if (_error != null) ...[
-                        const SizedBox(height: AppSpacing.lg),
-                        Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
-                      ],
-                      const SizedBox(height: AppSpacing.xl),
-                      FilledButton(
-                        onPressed: _busy ? null : _submit,
-                        child: _busy
-                            ? const SizedBox(
-                                width: 22,
-                                height: 22,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : const Text('Giriş yap'),
-                      ),
-                      if (widget.resume) ...[
-                        const SizedBox(height: AppSpacing.sm),
-                        TextButton(
-                          onPressed: _busy ? null : _otherAccount,
-                          child: const Text('Başka hesapla giriş yap'),
-                        ),
-                      ],
-                      const SizedBox(height: AppSpacing.lg),
-                      Text(
-                        'Hesabınız yoksa işletmenizin yöneticisine başvurun.',
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
                 ),
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  InputDecoration _field(String label, IconData icon, {String? helper, Widget? suffix}) => InputDecoration(
+        labelText: label,
+        helperText: helper,
+        prefixIcon: Icon(icon, color: DeskColors.purple),
+        suffixIcon: suffix,
+        filled: true,
+        fillColor: const Color(0xFFF6F3FA),
+        border: const OutlineInputBorder(borderSide: BorderSide.none),
+        enabledBorder: const OutlineInputBorder(borderSide: BorderSide(color: Color(0xFFE6E0F0))),
+        focusedBorder: const OutlineInputBorder(borderSide: BorderSide(color: DeskColors.pink, width: 1.6)),
+      );
+
+  Widget _form(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(32, 32, 32, 24),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        boxShadow: [
+          BoxShadow(color: DeskColors.night.withValues(alpha: 0.45), blurRadius: 40, offset: const Offset(0, 18)),
+        ],
+      ),
+      child: Form(
+        key: _formKey,
+        child: AutofillGroup(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(widget.resume ? 'Tekrar hoş geldiniz' : 'Giriş yap',
+                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: DeskColors.ink)),
+              const SizedBox(height: 4),
+              Text(
+                widget.resume ? 'Kayıtlı oturumla devam etmek için Giriş yap\'a basın.' : 'İşletme kodunuz ve kullanıcı bilgilerinizle girin.',
+                style: const TextStyle(fontSize: 13, color: DeskColors.muted),
+              ),
+              const SizedBox(height: 24),
+              TextFormField(
+                controller: _code,
+                decoration: _field('İşletme kodu', Icons.storefront_outlined),
+                autocorrect: false,
+                textInputAction: TextInputAction.next,
+                validator: (v) => isValidBusinessCode(normalizeBusinessCode(v ?? '')) ? null : 'İşletme kodunu yazın',
+              ),
+              const SizedBox(height: 14),
+              TextFormField(
+                controller: _username,
+                decoration: _field('Kullanıcı adı', Icons.person_outline),
+                autocorrect: false,
+                autofillHints: const [AutofillHints.username],
+                textInputAction: TextInputAction.next,
+                validator: (v) => isValidUsername(normalizeUsername(v ?? '')) ? null : 'Kullanıcı adını yazın',
+              ),
+              const SizedBox(height: 14),
+              TextFormField(
+                controller: _password,
+                obscureText: _obscure || _useSaved,
+                obscuringCharacter: '•',
+                decoration: _field(
+                  'Şifre',
+                  Icons.lock_outline,
+                  helper: _useSaved ? 'Kayıtlı oturum' : null,
+                  suffix: _useSaved
+                      ? const Icon(Icons.verified_user_outlined, color: DeskColors.green)
+                      : IconButton(
+                          icon: Icon(_obscure ? Icons.visibility : Icons.visibility_off),
+                          onPressed: () => setState(() => _obscure = !_obscure),
+                        ),
+                ),
+                autofillHints: const [AutofillHints.password],
+                onFieldSubmitted: (_) => _submit(),
+                validator: (v) => (v ?? '').isEmpty ? 'Şifreyi yazın' : null,
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: 14),
+                Text(_error!, style: TextStyle(color: theme.colorScheme.error, fontSize: 13)),
+              ],
+              const SizedBox(height: 24),
+              SizedBox(
+                height: 54,
+                child: DecoratedBox(
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(colors: [DeskColors.pink, DeskColors.purple]),
+                  ),
+                  child: TextButton(
+                    style: TextButton.styleFrom(foregroundColor: Colors.white),
+                    onPressed: _busy ? null : _submit,
+                    child: _busy
+                        ? const SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          )
+                        : const Text('GİRİŞ YAP',
+                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, letterSpacing: 1.5)),
+                  ),
+                ),
+              ),
+              if (widget.resume) ...[
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: _busy ? null : _otherAccount,
+                  child: const Text('Başka hesapla giriş yap'),
+                ),
+              ],
+              const SizedBox(height: 12),
+              const Text(
+                'Hesabınız yoksa işletmenizin yöneticisine başvurun.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12, color: DeskColors.muted),
+              ),
+            ],
           ),
         ),
       ),
+    );
+  }
+}
+
+class _Glow extends StatelessWidget {
+  const _Glow({required this.size, required this.color});
+
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+      );
+}
+
+class _BrandMark extends StatelessWidget {
+  const _BrandMark();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(text: 'SEC ', style: TextStyle(fontWeight: FontWeight.w700)),
+          TextSpan(text: 'POS', style: TextStyle(fontWeight: FontWeight.w400, fontStyle: FontStyle.italic)),
+        ],
+      ),
+      style: TextStyle(color: Colors.white, fontSize: 40, letterSpacing: 1),
+    );
+  }
+}
+
+class _BrandSide extends StatelessWidget {
+  const _BrandSide();
+
+  @override
+  Widget build(BuildContext context) {
+    final soft = Colors.white.withValues(alpha: 0.8);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const _BrandMark(),
+        const SizedBox(height: 18),
+        const Text(
+          'Masalar, siparişler, mutfak ve kasa\ntek ekranda.',
+          style: TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w300, height: 1.3),
+        ),
+        const SizedBox(height: 28),
+        for (final (icon, text) in const [
+          (Icons.table_restaurant_rounded, 'Canlı masa durumu'),
+          (Icons.qr_code_2_rounded, 'QR menü, garson çağırma ve QR sipariş'),
+          (Icons.print_rounded, 'Mutfak, bar ve hesap fişi'),
+          (Icons.bar_chart_rounded, 'Anlık raporlar'),
+        ])
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Row(
+              children: [
+                Icon(icon, color: soft, size: 20),
+                const SizedBox(width: 12),
+                Text(text, style: TextStyle(color: soft, fontSize: 14)),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }

@@ -2,14 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/money/money.dart';
-import '../../core/supabase/realtime.dart';
 import '../../core/text/normalize.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/widgets/async_view.dart';
 import '../../core/widgets/brand.dart';
 import '../../data/models.dart';
-import '../../core/widgets/dialogs.dart';
 import '../../data/providers.dart';
 import '../../data/table_calls.dart';
 import '../../core/widgets/qr_source_chip.dart';
@@ -17,8 +15,7 @@ import '../calls/calls_sheet.dart';
 import '../auth/session.dart';
 import '../order/order_screen.dart';
 import 'app_drawer.dart';
-import '../../data/settings_data.dart';
-import '../printing/print_dispatch.dart';
+import 'live_sync.dart';
 
 /// Ana ekran: üstte menü, rozet, masa arama; altında hap sekmeler
 /// (ilk sekme açık masalar, sonra bölümler); masa kartları.
@@ -34,68 +31,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   final _scaffoldKey = GlobalKey<ScaffoldState>();
   final _search = TextEditingController();
   int _tab = 0;
-  OrderChangesSubscription? _subscription;
-  TableCallsSubscription? _calls;
-
   /// Geniş ekranda soldaki menü açık mı. İlk açılışta kapalı; sol üstteki
   /// menü düğmesiyle açılıp kapanır.
   bool _sideOpen = false;
 
   @override
-  void initState() {
-    super.initState();
-    final session = ref.read(staffSessionProvider).value;
-    if (session != null) {
-      // Bu cihaz yazdırmaları yönetiyorsa kuyruktaki fişleri basar.
-      _businessId = session.businessId;
-      autoPrintDevice.addListener(_syncPrintWorker);
-      loadAutoPrintFlag().then((_) => _syncPrintWorker());
-      _subscription = OrderChangesSubscription(
-        channelName: 'home-${session.businessId}',
-        businessId: session.businessId,
-        onChange: () {
-          if (mounted) ref.invalidate(openOrdersProvider);
-        },
-      );
-      _calls = TableCallsSubscription(
-        businessId: session.businessId,
-        onInsert: (tableId, kind) {
-          if (!mounted) return;
-          final tables = ref.read(tablesProvider).value ?? const <DiningTable>[];
-          final areaNames = {for (final a in ref.read(areasProvider).value ?? const <Area>[]) a.id: a.name};
-          final name = tables.where((t) => t.id == tableId).map((t) => tableLabel(t, areaNames)).firstOrNull ?? 'Bir masa';
-          showMessage(context, '$name: ${kind.label.toLowerCase()}');
-        },
-        onChange: () {
-          if (mounted) ref.invalidate(openCallsProvider);
-        },
-      );
-    }
-  }
-
-  String? _businessId;
-  PrintQueueWorker? _printWorker;
-
-  void _syncPrintWorker() {
-    final businessId = _businessId;
-    if (!mounted || businessId == null) return;
-    if (autoPrintDevice.value && _printWorker == null) {
-      _printWorker = PrintQueueWorker(
-        businessId: businessId,
-        printers: () => ref.read(printersProvider.future),
-      )..start();
-    } else if (!autoPrintDevice.value && _printWorker != null) {
-      _printWorker!.stop();
-      _printWorker = null;
-    }
-  }
-
-  @override
   void dispose() {
-    autoPrintDevice.removeListener(_syncPrintWorker);
-    _printWorker?.stop();
-    _subscription?.close();
-    _calls?.close();
     _search.dispose();
     super.dispose();
   }
@@ -190,7 +131,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ],
         ),
       );
-    return Scaffold(
+    return LiveSync(
+      child: Scaffold(
       key: _scaffoldKey,
       drawer: side ? null : const AppDrawer(),
       body: side
@@ -214,6 +156,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ],
             )
           : content,
+    ),
     );
   }
 }

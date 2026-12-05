@@ -24,6 +24,9 @@ import 'cart_edit_sheet.dart';
 import '../../core/printing/print_service.dart';
 import '../../data/settings_data.dart';
 import '../printing/print_dispatch.dart';
+import '../calls/calls_sheet.dart';
+import '../desktop/desktop_theme.dart';
+import '../desktop/desktop_frame.dart';
 
 const _favorites = '__favoriler__';
 
@@ -348,6 +351,14 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
     }
   }
 
+  void _printCurrent(TableOrder? order) {
+    if (order == null) {
+      showMessage(context, 'Yazdırılacak adisyon yok');
+    } else {
+      _printBill(order, closed: false);
+    }
+  }
+
   String get _tableLabel {
     final areas = {for (final a in ref.read(areasProvider).value ?? const <Area>[]) a.id: a.name};
     return tableLabel(widget.table, areas);
@@ -603,6 +614,106 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
 
   // ----------------------------------------------------------- görünüm
 
+  /// Masaüstü düzeni: solda işlem şeridi, adisyon, ortada ürünler, sağda
+  /// menü sekmeleri (pembe-mor çerçeve).
+  Widget _desktopLayout({
+    required StaffSession session,
+    required TableOrder? order,
+    required Widget panel,
+    required Widget menu,
+    required List<MenuCategory> roots,
+    required String? rootId,
+    required bool hasFavorites,
+  }) {
+    final labels = [if (hasFavorites) 'Favoriler', for (final c in roots) c.name];
+    final ids = [if (hasFavorites) _favorites, for (final c in roots) c.id];
+    final selected = ids.indexOf(rootId ?? '');
+    final rootName = selected < 0 ? 'Menü' : labels[selected];
+    final canPay = session.canTakePayment;
+    VoidCallback? guard(VoidCallback? f) => _busy ? null : f;
+    return DesktopFrame(
+      section: 'Sipariş · $_tableLabel',
+      onBack: () => Navigator.of(context).maybePop(),
+      onBell: () => showCallsSheet(context, tableId: widget.table.id),
+      leftRail: [
+        RailButton(icon: Icons.chair_alt_rounded, label: 'Taşı', onTap: guard(order == null || !order.hasItems ? null : () => _move(order))),
+        RailButton(
+          icon: Icons.person_add_alt_1_rounded,
+          label: 'Cari',
+          onTap: guard(order == null || order.remainingKurus <= 0 || !canPay ? null : () => _pay(order, kind: PaymentKind.account)),
+        ),
+        RailButton(icon: Icons.print_rounded, label: 'Yazdır', onTap: guard(() => _printCurrent(order))),
+        RailButton(icon: Icons.cancel_outlined, label: 'İptal', onTap: guard(() => _trash(order, session))),
+        RailButton(icon: Icons.more_horiz_rounded, label: 'Diğer', onTap: guard(() => _more(order, session))),
+        RailButton(icon: Icons.refresh_rounded, label: 'Yenile', onTap: guard(_reload)),
+      ],
+      rightRail: SideTabs(
+        title: 'Menüler',
+        labels: labels,
+        selected: _search.text.isEmpty ? selected : -1,
+        onSelect: (i) => setState(() {
+          _rootId = ids[i];
+          _path.clear();
+          _search.clear();
+        }),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(width: 400, child: ColoredBox(color: Colors.white, child: panel)),
+          const VerticalDivider(width: 1),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                  child: Row(
+                    children: [
+                      const Text('Menüler', style: TextStyle(color: DeskColors.muted, fontSize: 13)),
+                      const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 6),
+                        child: Icon(Icons.chevron_right_rounded, size: 18, color: DeskColors.pink),
+                      ),
+                      Text(_search.text.isEmpty ? rootName : 'Arama',
+                          style: const TextStyle(color: DeskColors.ink, fontSize: 13, fontWeight: FontWeight.w600)),
+                      const Spacer(),
+                      SizedBox(
+                        width: 220,
+                        height: 36,
+                        child: TextField(
+                          controller: _search,
+                          onChanged: (_) => setState(() {}),
+                          style: const TextStyle(fontSize: 13),
+                          decoration: InputDecoration(
+                            isDense: true,
+                            hintText: 'Ara',
+                            prefixIcon: const Icon(Icons.search_rounded, size: 18),
+                            suffixIcon: _search.text.isEmpty
+                                ? null
+                                : IconButton(
+                                    icon: const Icon(Icons.close_rounded, size: 16),
+                                    onPressed: () => setState(_search.clear),
+                                  ),
+                            filled: true,
+                            fillColor: Colors.white,
+                            border: const OutlineInputBorder(),
+                            contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(child: menu),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final session = ref.watch(staffSessionProvider).value;
@@ -669,13 +780,8 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
       onAccount: order == null || order.remainingKurus <= 0
           ? null
           : () => _pay(order, kind: PaymentKind.account),
-      onPrint: () {
-        if (order == null) {
-          showMessage(context, 'Yazdırılacak adisyon yok');
-        } else {
-          _printBill(order, closed: false);
-        }
-      },
+      onPrint: () => _printCurrent(order),
+      railActions: MediaQuery.sizeOf(context).width >= 1000,
     );
 
     final categoryColumn = _CategoryColumn(
@@ -688,6 +794,19 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
         _search.clear();
       }),
     );
+
+    final desktop = MediaQuery.sizeOf(context).width >= 1000;
+    final body = desktop
+        ? _desktopLayout(
+            session: session,
+            order: order,
+            panel: panel,
+            menu: menu,
+            roots: roots,
+            rootId: rootId,
+            hasFavorites: hasFavorites,
+          )
+        : null;
 
     return PopScope(
       canPop: _cart.isEmpty,
@@ -704,7 +823,7 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
           Navigator.of(this.context).pop();
         }
       },
-      child: Scaffold(
+      child: body ?? Scaffold(
         body: SafeArea(
           child: Column(
             children: [
@@ -1079,7 +1198,11 @@ class _OrderPanel extends StatelessWidget {
     required this.onMove,
     required this.onAccount,
     required this.onPrint,
+    this.railActions = false,
   });
+
+  /// Masaüstünde Diğer/Taşı/Cari/Yazdır sol şeritte; panelde gizlenir.
+  final bool railActions;
 
   final List<TableOrder> orders;
   final TableOrder? order;
@@ -1293,7 +1416,8 @@ class _OrderPanel extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: AppSpacing.sm),
+                if (!railActions) const SizedBox(height: AppSpacing.sm),
+                if (!railActions)
                 Row(
                   children: [
                     _ActionButton(

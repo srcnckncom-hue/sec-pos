@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_spacing.dart';
 import '../../core/widgets/async_view.dart';
+import '../desktop/desktop_root.dart';
 import '../home/home_screen.dart';
 import 'login_screen.dart';
 import 'session.dart';
@@ -25,8 +26,11 @@ class AuthGate extends ConsumerWidget {
           body: AsyncView(
             value: session,
             onRetry: () => ref.invalidate(staffSessionProvider),
-            builder: (staff) =>
-                staff == null ? const _NoStaffAccess() : const HomeScreen(),
+            builder: (staff) {
+              if (staff == null) return const _NoStaffAccess();
+              // Geniş ekran (Windows programı, yatay tablet): masaüstü düzeni.
+              return MediaQuery.sizeOf(context).width >= 1000 ? const DesktopRoot() : const HomeScreen();
+            },
           ),
         );
       },
