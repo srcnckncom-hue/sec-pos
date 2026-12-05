@@ -18,7 +18,6 @@ import '../../data/providers.dart';
 import '../auth/session.dart';
 import 'item_select_sheet.dart';
 import 'payment_sheet.dart';
-import '../../core/widgets/stock_badge.dart';
 import '../../core/widgets/qr_source_chip.dart';
 import 'cart_edit_sheet.dart';
 import '../../core/printing/print_service.dart';
@@ -952,99 +951,43 @@ class _Tile extends StatelessWidget {
     required this.image,
     required this.onTap,
     this.selected = false,
-    this.price,
-    this.quantity = 0,
-    this.disabled = false,
-    this.badge,
   });
 
   final String name;
   final Widget image;
-  final Widget? badge;
   final VoidCallback? onTap;
   final bool selected;
-  final String? price;
-  final int quantity;
-  final bool disabled;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final highlighted = selected || quantity > 0;
+    final scheme = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: Material(
         color: Colors.white,
-        borderRadius: BorderRadius.zero,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           child: Container(
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.zero,
               border: Border.all(
-                color: highlighted ? scheme.primary : scheme.outlineVariant,
-                width: highlighted ? 2 : 1,
+                color: selected ? scheme.primary : scheme.outlineVariant,
+                width: selected ? 2 : 1,
               ),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
-                AspectRatio(
-                  aspectRatio: 1.35,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      Opacity(opacity: disabled ? 0.4 : 1, child: image),
-                      if (badge != null) Positioned(top: 6, left: 6, child: badge!),
-                      if (quantity > 0)
-                        Positioned(
-                          top: 6,
-                          right: 6,
-                          child: CircleAvatar(
-                            radius: 13,
-                            backgroundColor: scheme.primary,
-                            child: Text(
-                              '$quantity',
-                              style: TextStyle(
-                                color: scheme.onPrimary,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
+                AspectRatio(aspectRatio: 1.35, child: image),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(4, 6, 4, 6),
-                  child: Column(
-                    children: [
-                      Text(
-                        name.toUpperCase(),
-                        textAlign: TextAlign.center,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w500,
-                          height: 1.2,
-                          color: disabled ? theme.disabledColor : AppColors.ink,
-                        ),
-                      ),
-                      if (price != null)
-                        Text(
-                          price!,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: disabled ? scheme.error : scheme.primary,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                    ],
+                  child: Text(
+                    name.toUpperCase(),
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500, height: 1.2, color: AppColors.ink),
                   ),
                 ),
               ],
@@ -1082,6 +1025,23 @@ class _MenuArea extends StatelessWidget {
   final ValueChanged<String> onOpenCategory;
   final VoidCallback onBack;
   final ValueChanged<MenuItem>? onAdd;
+
+  Widget _productCard(MenuItem item) {
+    final cp = item.available
+        ? campaignPriceFor(item, campaigns, {for (final c in categories) c.id: c})
+        : null;
+    return _ProductCard(
+      name: item.name,
+      imagePath: item.imagePath,
+      priceKurus: cp?.price ?? item.priceKurus,
+      oldPriceKurus: cp == null ? null : item.priceKurus,
+      percent: cp?.campaign.percent,
+      quantity: cart[item.id]?.quantity ?? 0,
+      closed: !item.available,
+      stock: item.trackStock ? item.stockQty : null,
+      onTap: onAdd == null ? null : () => onAdd!(item),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1130,35 +1090,24 @@ class _MenuArea extends StatelessWidget {
               ),
             ),
           SliverPadding(
-            padding: const EdgeInsets.all(AppSpacing.sm),
+            padding: const EdgeInsets.all(12),
             sliver: SliverGrid(
               gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent: 140,
-                crossAxisSpacing: AppSpacing.sm,
-                childAspectRatio: 0.74,
+                maxCrossAxisExtent: 172,
+                mainAxisSpacing: 12,
+                crossAxisSpacing: 12,
+                childAspectRatio: 0.8,
               ),
               delegate: SliverChildListDelegate([
                 for (final c in subCategories)
-                  _Tile(
+                  _ProductCard(
                     name: c.name,
-                    image: MenuImage(path: c.imagePath, name: c.name),
+                    imagePath: c.imagePath,
+                    caption: 'Kategori',
                     onTap: () => onOpenCategory(c.id),
                   ),
                 for (final item in products)
-                  _Tile(
-                    name: item.name,
-                    image: MenuImage(path: item.imagePath, name: item.name),
-                    price: !item.available
-                        ? 'Satışta değil'
-                        : switch (campaignPriceFor(item, campaigns, {for (final c in categories) c.id: c})) {
-                            null => formatKurus(item.priceKurus),
-                            final cp => '${formatKurus(cp.price)} · %${cp.campaign.percent}',
-                          },
-                    quantity: cart[item.id]?.quantity ?? 0,
-                    disabled: !item.available,
-                    badge: item.trackStock ? StockBadge(item: item) : null,
-                    onTap: onAdd == null ? null : () => onAdd!(item),
-                  ),
+                  _productCard(item),
               ]),
             ),
           ),
@@ -2078,6 +2027,177 @@ class _DiscountDialogState extends State<_DiscountDialog> {
         TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Vazgeç')),
         FilledButton(onPressed: _submit, child: const Text('Kaydet')),
       ],
+    );
+  }
+}
+
+
+/// Sipariş ekranı ürün kartı: üstte fotoğraf (yoksa ince harfle baş harf),
+/// altta ad, solda fiyat, sağda küçük durum simgesi. Satışta değilse
+/// fotoğrafın üstünde "Satışa Kapalı".
+class _ProductCard extends StatelessWidget {
+  const _ProductCard({
+    required this.name,
+    required this.imagePath,
+    this.priceKurus,
+    this.oldPriceKurus,
+    this.percent,
+    this.caption,
+    this.quantity = 0,
+    this.closed = false,
+    this.stock,
+    this.onTap,
+  });
+
+  final String name;
+  final String? imagePath;
+  final int? priceKurus;
+  final int? oldPriceKurus;
+  final int? percent;
+  final String? caption;
+  final int quantity;
+  final bool closed;
+  final int? stock;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final picked = quantity > 0;
+    final initial = name.trim().isEmpty ? '?' : name.trim().substring(0, 1).toUpperCase();
+    return Material(
+      color: Colors.white,
+      elevation: picked ? 3 : 1,
+      shadowColor: Colors.black26,
+      child: InkWell(
+        onTap: closed ? null : onTap,
+        child: Container(
+          decoration: BoxDecoration(
+            border: Border.all(color: picked ? AppColors.primary : Colors.transparent, width: 2),
+          ),
+          padding: const EdgeInsets.all(7),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              AspectRatio(
+                aspectRatio: 1.3,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (imagePath != null && imagePath!.isNotEmpty)
+                      MenuImage(path: imagePath, name: name)
+                    else
+                      ColoredBox(
+                        color: const Color(0xFFF1F4F8),
+                        child: Center(
+                          child: Text(
+                            initial,
+                            style: const TextStyle(
+                              fontSize: 44,
+                              fontWeight: FontWeight.w300,
+                              color: Color(0xFF9AA5B4),
+                              height: 1,
+                            ),
+                          ),
+                        ),
+                      ),
+                    if (closed)
+                      const ColoredBox(
+                        color: Color(0xB3000000),
+                        child: Center(
+                          child: Text(
+                            'Satışa\nKapalı',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w500, height: 1.2),
+                          ),
+                        ),
+                      ),
+                    if (percent != null)
+                      Positioned(
+                        top: 0,
+                        left: 0,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          color: AppColors.primary,
+                          child: Text('%$percent',
+                              style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
+                        ),
+                      ),
+                    if (picked)
+                      Positioned(
+                        top: 0,
+                        right: 0,
+                        child: Container(
+                          constraints: const BoxConstraints(minWidth: 24),
+                          height: 24,
+                          alignment: Alignment.center,
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          color: AppColors.primary,
+                          child: Text('$quantity',
+                              style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 7),
+              Expanded(
+                child: Text(
+                  name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    height: 1.25,
+                    color: closed ? AppColors.muted : AppColors.ink,
+                  ),
+                ),
+              ),
+              Row(
+                children: [
+                  if (priceKurus != null)
+                    Text(
+                      formatKurus(priceKurus!),
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: closed ? AppColors.muted : AppColors.primary,
+                      ),
+                    )
+                  else if (caption != null)
+                    Text(caption!, style: const TextStyle(fontSize: 11, color: AppColors.muted)),
+                  if (oldPriceKurus != null) ...[
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        formatKurus(oldPriceKurus!),
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 10,
+                          color: AppColors.muted,
+                          decoration: TextDecoration.lineThrough,
+                        ),
+                      ),
+                    ),
+                  ],
+                  const Spacer(),
+                  if (stock != null)
+                    Tooltip(
+                      message: 'Stok $stock',
+                      child: Icon(
+                        Icons.inventory_2_rounded,
+                        size: 15,
+                        color: stock! <= 0 ? AppColors.red : AppColors.primary,
+                      ),
+                    )
+                  else if (caption != null)
+                    const Icon(Icons.folder_open_rounded, size: 15, color: AppColors.muted),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

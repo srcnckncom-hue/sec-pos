@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:file_selector/file_selector.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'supabase.dart';
+import '../platform/desktop.dart';
 
 const _bucket = 'menu-images';
 
@@ -18,19 +20,28 @@ Future<String?> pickAndUploadMenuImage({
   required String id,
   ImageSource source = ImageSource.gallery,
 }) async {
-  final file = await ImagePicker().pickImage(
-    source: source,
-    maxWidth: 800,
-    maxHeight: 800,
-    imageQuality: 80,
-  );
+  // Bilgisayarda (Windows) dosya seçme penceresi; telefonda galeri/kamera.
+  final XFile? file = isDesktop
+      ? await openFile(acceptedTypeGroups: const [
+          XTypeGroup(label: 'Resim', extensions: ['jpg', 'jpeg', 'png', 'webp']),
+        ])
+      : await ImagePicker().pickImage(source: source, maxWidth: 800, maxHeight: 800, imageQuality: 80);
   if (file == null) return null;
   final bytes = await file.readAsBytes();
-  final path = '$businessId/$folder/$id-${DateTime.now().millisecondsSinceEpoch}.jpg';
+  if (bytes.length > 5 * 1024 * 1024) {
+    throw Exception('Fotoğraf 5 MB\'tan büyük olamaz');
+  }
+  final name = file.name.toLowerCase();
+  final (ext, type) = name.endsWith('.png')
+      ? ('png', 'image/png')
+      : name.endsWith('.webp')
+          ? ('webp', 'image/webp')
+          : ('jpg', 'image/jpeg');
+  final path = '$businessId/$folder/$id-${DateTime.now().millisecondsSinceEpoch}.$ext';
   await supabase.storage.from(_bucket).uploadBinary(
         path,
         bytes,
-        fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: true),
+        fileOptions: FileOptions(contentType: type, upsert: true),
       );
   return path;
 }

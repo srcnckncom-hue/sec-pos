@@ -173,6 +173,21 @@ Future<void> _updateItem(BuildContext context, WidgetRef ref, MenuItem item, Map
   if (ok) ref.invalidate(menuItemsProvider);
 }
 
+/// Ürün kartından doğrudan fotoğraf ekle / değiştir.
+Future<void> _setItemPhoto(BuildContext context, WidgetRef ref, MenuItem item) async {
+  String? path;
+  final ok = await runAction(context, () async {
+    path = await pickAndUploadMenuImage(businessId: _bizId(ref), folder: 'items', id: item.id);
+    if (path == null) return;
+    await supabase.from('menu_items').update({'image_path': path}).eq('id', item.id);
+    await deleteMenuImage(item.imagePath);
+  });
+  if (ok && path != null) {
+    ref.invalidate(menuItemsProvider);
+    if (context.mounted) showMessage(context, '${item.name} fotoğrafı kaydedildi');
+  }
+}
+
 Future<void> _sort<T>(
   BuildContext context,
   WidgetRef ref, {
@@ -484,6 +499,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
                 onEdit: () => _editItem(context, ref, categories: all, categoryId: item.categoryId, item: item),
                 onToggleAvailable: () => _updateItem(context, ref, item, {'available': !item.available}),
                 onToggleFavorite: () => _updateItem(context, ref, item, {'is_favorite': !item.isFavorite}),
+                onPhoto: () => _setItemPhoto(context, ref, item),
               );
             },
           ),
@@ -594,8 +610,10 @@ class _ProductCard extends StatelessWidget {
     required this.onEdit,
     required this.onToggleAvailable,
     required this.onToggleFavorite,
+    required this.onPhoto,
   });
 
+  final VoidCallback onPhoto;
   final MenuItem item;
   final VoidCallback onEdit;
   final VoidCallback onToggleAvailable;
@@ -650,6 +668,23 @@ class _ProductCard extends StatelessWidget {
                   ),
                 ),
                 Positioned(top: 4, left: 4, child: StockBadge(item: item)),
+                Positioned(
+                  bottom: 4,
+                  right: 4,
+                  child: Material(
+                    color: Colors.white.withValues(alpha: 0.92),
+                    child: IconButton(
+                      tooltip: item.imagePath == null ? 'Fotoğraf ekle' : 'Fotoğrafı değiştir',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: onPhoto,
+                      icon: Icon(
+                        item.imagePath == null ? Icons.add_a_photo_outlined : Icons.photo_camera_outlined,
+                        size: 20,
+                        color: AppColors.primaryDeep,
+                      ),
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
