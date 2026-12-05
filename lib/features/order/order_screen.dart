@@ -673,7 +673,7 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
                       const Text('Menüler', style: TextStyle(color: DeskColors.muted, fontSize: 13)),
                       const Padding(
                         padding: EdgeInsets.symmetric(horizontal: 6),
-                        child: Icon(Icons.chevron_right_rounded, size: 18, color: DeskColors.pink),
+                        child: Icon(Icons.chevron_right_rounded, size: 18, color: DeskColors.accent),
                       ),
                       Text(_search.text.isEmpty ? rootName : 'Arama',
                           style: const TextStyle(color: DeskColors.ink, fontSize: 13, fontWeight: FontWeight.w600)),

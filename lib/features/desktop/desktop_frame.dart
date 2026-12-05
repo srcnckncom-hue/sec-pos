@@ -127,7 +127,7 @@ class DesktopFrame extends ConsumerWidget {
                           child: SingleChildScrollView(child: Column(children: leftRail!)),
                         ),
                       Expanded(child: ColoredBox(color: contentColor, child: child)),
-                      if (rightRail != null) Container(width: 200, color: DeskColors.night.withValues(alpha: 0.85), child: rightRail),
+                      if (rightRail != null) Container(width: 200, color: DeskColors.navyDeep.withValues(alpha: 0.85), child: rightRail),
                     ],
                   ),
                 ),
@@ -292,7 +292,7 @@ class SideTabs extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: i == selected ? DeskColors.deep : Colors.white,
+                      color: i == selected ? DeskColors.navy : Colors.white,
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                       letterSpacing: 0.5,

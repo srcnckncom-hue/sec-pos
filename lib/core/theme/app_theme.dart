@@ -20,7 +20,7 @@ abstract final class AppTheme {
             onPrimary: Colors.white,
             primaryContainer: const Color(0xFFCFF5FB),
             onPrimaryContainer: AppColors.ink,
-            secondary: AppColors.blue,
+            secondary: AppColors.navy,
             onSecondary: Colors.white,
             surface: Colors.white,
             onSurface: AppColors.ink,

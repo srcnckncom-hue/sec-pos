@@ -54,13 +54,13 @@ class MenuImage extends StatelessWidget {
 
   static const _palette = [
     Color(0xFFE8566C),
-    Color(0xFF06B6D4),
+    Color(0xFF0E9F9A),
     Color(0xFF2E9E6A),
     Color(0xFF2D6CDF),
     Color(0xFF8B5CF6),
     Color(0xFF0F766E),
     Color(0xFFDB2777),
-    Color(0xFF0891B2),
+    Color(0xFF0B7F7B),
   ];
 
   static String initials(String name) {

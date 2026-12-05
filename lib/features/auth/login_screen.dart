@@ -139,7 +139,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           children: [
             // Arka planda yumuşak ışık halkaları.
             Positioned(right: -120, top: -80, child: _Glow(size: 380, color: Colors.white.withValues(alpha: 0.07))),
-            Positioned(left: -90, bottom: -110, child: _Glow(size: 320, color: DeskColors.pink.withValues(alpha: 0.35))),
+            Positioned(left: -90, bottom: -110, child: _Glow(size: 320, color: DeskColors.accent.withValues(alpha: 0.22))),
             SafeArea(
               child: Center(
                 child: SingleChildScrollView(
@@ -177,13 +177,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   InputDecoration _field(String label, IconData icon, {String? helper, Widget? suffix}) => InputDecoration(
         labelText: label,
         helperText: helper,
-        prefixIcon: Icon(icon, color: DeskColors.purple),
+        prefixIcon: Icon(icon, color: DeskColors.navyLight),
         suffixIcon: suffix,
         filled: true,
         fillColor: const Color(0xFFF6F3FA),
         border: const OutlineInputBorder(borderSide: BorderSide.none),
         enabledBorder: const OutlineInputBorder(borderSide: BorderSide(color: Color(0xFFE6E0F0))),
-        focusedBorder: const OutlineInputBorder(borderSide: BorderSide(color: DeskColors.pink, width: 1.6)),
+        focusedBorder: const OutlineInputBorder(borderSide: BorderSide(color: DeskColors.accent, width: 1.6)),
       );
 
   Widget _form(BuildContext context) {
@@ -193,7 +193,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         boxShadow: [
-          BoxShadow(color: DeskColors.night.withValues(alpha: 0.45), blurRadius: 40, offset: const Offset(0, 18)),
+          BoxShadow(color: DeskColors.navyDeep.withValues(alpha: 0.45), blurRadius: 40, offset: const Offset(0, 18)),
         ],
       ),
       child: Form(
@@ -255,7 +255,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 height: 54,
                 child: DecoratedBox(
                   decoration: const BoxDecoration(
-                    gradient: LinearGradient(colors: [DeskColors.pink, DeskColors.purple]),
+                    gradient: LinearGradient(colors: [DeskColors.accent, DeskColors.navy]),
                   ),
                   child: TextButton(
                     style: TextButton.styleFrom(foregroundColor: Colors.white),

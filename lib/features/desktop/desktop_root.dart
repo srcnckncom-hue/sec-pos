@@ -402,7 +402,7 @@ class _DesktopTablesState extends ConsumerState<DesktopTables> {
                 const Text('Masalar', style: TextStyle(color: DeskColors.muted, fontSize: 13)),
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 6),
-                  child: Icon(Icons.chevron_right_rounded, size: 18, color: DeskColors.pink),
+                  child: Icon(Icons.chevron_right_rounded, size: 18, color: DeskColors.accent),
                 ),
                 Text(title, style: const TextStyle(color: DeskColors.ink, fontSize: 13, fontWeight: FontWeight.w600)),
                 const Spacer(),
@@ -494,7 +494,7 @@ class _DeskTableCard extends StatelessWidget {
     return Material(
       color: light ? Colors.white : Colors.transparent,
       elevation: light ? 1 : 4,
-      shadowColor: light ? Colors.black26 : DeskColors.magenta.withValues(alpha: 0.5),
+      shadowColor: light ? Colors.black26 : DeskColors.accentDeep.withValues(alpha: 0.5),
       child: InkWell(
         onTap: onTap,
         child: Ink(

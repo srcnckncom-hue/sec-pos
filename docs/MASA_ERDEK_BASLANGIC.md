@@ -254,3 +254,8 @@ Kafe ve restoranlar için **QR menü + garson çağırma + adisyon (masa, sipari
 - **Sipariş:** solda işlem şeridi (Taşı, Cari, Yazdır, İptal, Diğer, Yenile), adisyon paneli (400 px; alt işlem düğmeleri şeride taşındı), ortada "Menüler > Kategori" + arama + ürünler, sağda menü sekmeleri.
 - **Giriş ekranı:** degrade arka plan, ışık halkaları; bilgisayarda solda marka ve özellikler, sağda beyaz form kartı; "GİRİŞ YAP" degrade düğme; kayıtlı oturum rozeti.
 - Raporlar, ürünler, ayarlar gibi alt ekranlar şimdilik eski görünümde (sonraki adımda çerçeveye alınabilir).
+
+## 10x. Kurumsal renkler: lacivert + zümrüt turkuaz (2026-12-05)
+- Pembe-mor (başka bir yazılımın renkleri) bırakıldı. İki kurumsal renk: **zümrüt turkuaz #0E9F9A** (koyu #0B7F7B, açık #23C2B5; ana renk: düğmeler, seçili öğeler, rozetler, açılır pencerelerdeki ana düğme, ayarlar simgeleri, dolu masa) ve **lacivert #10284A** (koyu #0A1B33; masaüstü çerçevesi, şeritler, tema ikincil rengi).
+- Masaüstü çerçevesi: lacivertten turkuaza degrade. Dolu masa turkuaz, QR isteği mavi, hesap isteği turuncu kaldı. Giriş düğmesi turkuaz→lacivert.
+- Tek kaynak: `AppColors` (uygulama) ve ondan türeyen `DeskColors` (masaüstü). QR menü sayfası (müşteri) değişmedi.

@@ -858,7 +858,7 @@ class _Hourly extends StatelessWidget {
                               gradient: const LinearGradient(
                                 begin: Alignment.topCenter,
                                 end: Alignment.bottomCenter,
-                                colors: [Color(0xFF22C9E0), Color(0xFFA5EEF8)],
+                                colors: [Color(0xFF16B3AA), Color(0xFFA5EEF8)],
                               ),
                               borderRadius: BorderRadius.zero,
                             ),
