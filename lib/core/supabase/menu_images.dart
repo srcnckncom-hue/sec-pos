@@ -41,7 +41,7 @@ Future<String?> pickAndUploadMenuImage({
   await supabase.storage.from(_bucket).uploadBinary(
         path,
         bytes,
-        fileOptions: FileOptions(contentType: type, upsert: true),
+        fileOptions: FileOptions(contentType: type),
       );
   return path;
 }
