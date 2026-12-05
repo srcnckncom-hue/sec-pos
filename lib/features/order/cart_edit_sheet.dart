@@ -203,7 +203,7 @@ class _CartLineEditorState extends State<_CartLineEditor> {
   String? _extraError;
 
   int get _extraKurus => _extra.text.trim().isEmpty ? 0 : (parseKurus(_extra.text) ?? -1);
-  int get _base => _customPrice ?? widget.line.item.priceKurus;
+  int get _base => _customPrice ?? widget.line.campaignKurus ?? widget.line.item.priceKurus;
   int get _total => (_base + (_extraKurus < 0 ? 0 : _extraKurus)) * _quantity;
 
   Future<void> _pricePad() async {

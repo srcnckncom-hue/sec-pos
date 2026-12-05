@@ -577,5 +577,32 @@ reset role;
   select 1/0 as test_basarisiz;
 \endif
 
+-- Kampanya: kategoriye %20 (her gün, tüm gün) → personel ve QR fiyatı indirimli;
+-- saat dışı kampanya uygulanmaz.
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+insert into public.campaigns (business_id, name, active, percent, category_ids)
+values (:'biz_b', 'Happy hour', true, 20, array[:'b_cat'::uuid]);
+insert into public.campaigns (business_id, name, active, percent, all_items, start_time, end_time)
+values (:'biz_b', 'Gece', true, 50, true,
+        ((now() at time zone 'Europe/Istanbul') + interval '2 hours')::time,
+        ((now() at time zone 'Europe/Istanbul') + interval '3 hours')::time);
+select public.add_order_items(:'qr_order_id', jsonb_build_array(jsonb_build_object('menu_item_id', :'b_cay', 'quantity', 1, 'note', 'kampanya')));
+select unit_price_kurus = 2000 and campaign_id is not null as kampanya_ok from public.order_items where order_id = :'qr_order_id' and note = 'kampanya' \gset
+reset role;
+set role anon;
+select ((public.public_menu(:'b_code', :'yeni_qr') -> 'items') -> 0 ->> 'campaign_price')::int = 2000 as kampanya_menu \gset
+reset role;
+\if :kampanya_ok
+\else
+  \echo 'HATA: kampanya fiyatı'
+  select 1/0 as test_basarisiz;
+\endif
+\if :kampanya_menu
+\else
+  \echo 'HATA: QR menüde kampanya fiyatı'
+  select 1/0 as test_basarisiz;
+\endif
+
 select action, entity from public.audit_log order by id;
 \echo 'TÜM TESTLER GEÇTİ'

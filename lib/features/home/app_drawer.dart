@@ -34,7 +34,7 @@ class AppMenu extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(staffSessionProvider).value;
     final isPlatformAdmin = ref.watch(isPlatformAdminProvider).value ?? false;
-    final name = session?.businessName ?? 'SEC POS';
+    final name = session?.businessName ?? 'SEC ADİSYON';
 
     /// Çekmece ise önce kapatır, sonra [action]'ı ana ekranın bağlamıyla çalıştırır.
     void run(void Function(BuildContext context) action) {

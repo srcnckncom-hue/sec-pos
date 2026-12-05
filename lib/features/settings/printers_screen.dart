@@ -94,12 +94,12 @@ class _PrintersScreenState extends ConsumerState<PrintersScreen> {
 
   /// Deneme fişi: bilgisayar yazıcısına ESC/POS ile yazdırır.
   Future<void> _testPrint(String systemName, {int paperWidth = 80}) async {
-    final business = ref.read(staffSessionProvider).value?.businessName ?? 'SEC POS';
+    final business = ref.read(staffSessionProvider).value?.businessName ?? 'SEC ADİSYON';
     try {
       await printRawToSystemPrinter(
         systemName,
         testReceipt(businessName: business, printerName: systemName, paperWidth: paperWidth),
-        doc: 'SEC POS deneme',
+        doc: 'SEC ADİSYON deneme',
       );
       if (mounted) showMessage(context, '"$systemName" yazıcısına deneme gönderildi');
     } on PlatformException catch (e) {
@@ -792,7 +792,7 @@ class _WindowsPrinterPicker extends StatelessWidget {
       return const Padding(
         padding: EdgeInsets.only(bottom: AppSpacing.lg),
         child: Text(
-          'Bu cihazda bilgisayar yazıcısı okunamadı. Bu seçenek SEC POS Windows programında çalışır.',
+          'Bu cihazda bilgisayar yazıcısı okunamadı. Bu seçenek SEC ADİSYON Windows programında çalışır.',
           style: TextStyle(color: AppColors.muted),
         ),
       );

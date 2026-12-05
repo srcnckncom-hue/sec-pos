@@ -27,6 +27,7 @@ import '../printing/print_dispatch.dart';
 import '../calls/calls_sheet.dart';
 import '../desktop/desktop_theme.dart';
 import '../desktop/desktop_frame.dart';
+import '../../data/campaigns.dart';
 
 const _favorites = '__favoriler__';
 
@@ -104,7 +105,9 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
     setState(() {
       final line = _cart[item.id];
       if (line == null) {
-        _cart[item.id] = CartLine(item: item);
+        final categories = {for (final c in ref.read(menuCategoriesProvider).value ?? const <MenuCategory>[]) c.id: c};
+        final cp = campaignPriceFor(item, ref.read(campaignsProvider).value ?? const <Campaign>[], categories);
+        _cart[item.id] = CartLine(item: item)..campaignKurus = cp?.price;
       } else {
         line.quantity++;
       }
@@ -135,7 +138,7 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
     final value = await showPricePad(
       context,
       title: line.item.name,
-      initialKurus: line.customPriceKurus ?? line.item.priceKurus,
+      initialKurus: line.customPriceKurus ?? line.campaignKurus ?? line.item.priceKurus,
     );
     if (value != null && mounted) {
       setState(() => line.customPriceKurus = value == line.item.priceKurus ? null : value);
@@ -744,6 +747,7 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
         if (_path.isNotEmpty) _path.removeLast();
       }),
       onAdd: session.canTakeOrders ? _addToCart : null,
+      campaigns: ref.watch(campaignsProvider).value ?? const <Campaign>[],
     );
 
     final panel = _OrderPanel(
@@ -1024,16 +1028,18 @@ class _Tile extends StatelessWidget {
                         textAlign: TextAlign.center,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          height: 1.15,
-                          color: disabled ? theme.disabledColor : null,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w500,
+                          height: 1.2,
+                          color: disabled ? theme.disabledColor : AppColors.ink,
                         ),
                       ),
                       if (price != null)
                         Text(
                           price!,
-                          style: theme.textTheme.labelMedium?.copyWith(
+                          style: TextStyle(
+                            fontSize: 12,
                             color: disabled ? scheme.error : scheme.primary,
                             fontWeight: FontWeight.w600,
                           ),
@@ -1063,8 +1069,10 @@ class _MenuArea extends StatelessWidget {
     required this.onOpenCategory,
     required this.onBack,
     required this.onAdd,
+    this.campaigns = const [],
   });
 
+  final List<Campaign> campaigns;
   final List<MenuCategory> categories;
   final List<MenuItem> items;
   final String? rootId;
@@ -1140,7 +1148,12 @@ class _MenuArea extends StatelessWidget {
                   _Tile(
                     name: item.name,
                     image: MenuImage(path: item.imagePath, name: item.name),
-                    price: item.available ? formatKurus(item.priceKurus) : 'Satışta değil',
+                    price: !item.available
+                        ? 'Satışta değil'
+                        : switch (campaignPriceFor(item, campaigns, {for (final c in categories) c.id: c})) {
+                            null => formatKurus(item.priceKurus),
+                            final cp => '${formatKurus(cp.price)} · %${cp.campaign.percent}',
+                          },
                     quantity: cart[item.id]?.quantity ?? 0,
                     disabled: !item.available,
                     badge: item.trackStock ? StockBadge(item: item) : null,
@@ -1538,7 +1551,7 @@ class _CartBox extends StatelessWidget {
               children: [
                 const Icon(Icons.shopping_basket_outlined, size: 22),
                 const SizedBox(width: 8),
-                const Expanded(child: Text('Sepet', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
+                const Expanded(child: Text('Sepet', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600))),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
                   decoration: BoxDecoration(color: const Color(0xFFF1F2F5), borderRadius: BorderRadius.zero),

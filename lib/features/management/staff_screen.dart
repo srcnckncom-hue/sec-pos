@@ -3,7 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/supabase/supabase.dart';
 import '../../core/text/normalize.dart';
+import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
+import '../../core/widgets/list_card.dart';
+import '../settings/settings_widgets.dart';
 import '../../core/widgets/async_view.dart';
 import '../../core/widgets/dialogs.dart';
 import '../../data/models.dart';
@@ -79,49 +82,62 @@ class StaffScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final staff = ref.watch(staffMembersProvider);
     final session = ref.watch(staffSessionProvider).value;
-    final theme = Theme.of(context);
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Personel')),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _add(context, ref),
-        icon: const Icon(Icons.person_add_alt_1),
-        label: const Text('Personel ekle'),
-      ),
-      body: AsyncView<List<StaffMember>>(
-        value: staff,
-        onRetry: () => ref.invalidate(staffMembersProvider),
-        builder: (list) => ListView.separated(
-          padding: const EdgeInsets.only(bottom: 96),
-          itemCount: list.length + 1,
-          separatorBuilder: (_, _) => const Divider(height: 1),
-          itemBuilder: (context, index) {
-            if (index == 0) {
-              return Padding(
-                padding: const EdgeInsets.all(AppSpacing.lg),
-                child: Text(
-                  'Girişte işletme kodu: ${session?.businessCode ?? ''}',
-                  style: theme.textTheme.bodyMedium,
-                ),
-              );
+    return SettingsPage(
+      title: 'Çalışanlar - Kullanıcılar',
+      icon: Icons.groups_rounded,
+      bottom: SaveButton(onPressed: () => _add(context, ref), label: 'Personel ekle'),
+      children: [
+        InfoBanner(
+          text: 'Girişte işletme kodu: ${session?.businessCode ?? ''}. '
+              'Personel kendi kullanıcı adı ve şifresiyle girer; rolü neleri yapabileceğini belirler.',
+        ),
+        AsyncView<List<StaffMember>>(
+          value: staff,
+          onRetry: () => ref.invalidate(staffMembersProvider),
+          builder: (list) {
+            final counts = <StaffRole, int>{};
+            for (final m in list) {
+              counts[m.role] = (counts[m.role] ?? 0) + 1;
             }
-            final member = list[index - 1];
-            final isMe = member.id == session?.staffId;
-            return ListTile(
-              leading: CircleAvatar(
-                child: Text(member.fullName.isEmpty ? '?' : member.fullName[0].toUpperCase()),
-              ),
-              title: Text(isMe ? '${member.fullName} (siz)' : member.fullName),
-              subtitle: Text('@${member.username}'),
-              trailing: Chip(
-                label: Text(member.role.label),
-                visualDensity: VisualDensity.compact,
-              ),
-              onTap: () => _edit(context, ref, member, isMe),
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    StatBox(label: 'Toplam', value: '${list.length}'),
+                    for (final role in StaffRole.values) ...[
+                      const SizedBox(width: 8),
+                      StatBox(label: role.label, value: '${counts[role] ?? 0}'),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 12),
+                for (final member in list)
+                  ListCard(
+                    title: member.id == session?.staffId ? '${member.fullName} (siz)' : member.fullName,
+                    subtitle: '@${member.username}',
+                    initials: member.fullName.isEmpty ? '?' : member.fullName[0].toUpperCase(),
+                    highlight: member.id == session?.staffId,
+                    onTap: () => _edit(context, ref, member, member.id == session?.staffId),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          color: AppColors.chip,
+                          child: Text(member.role.label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                        ),
+                        const SizedBox(width: 4),
+                        const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+                      ],
+                    ),
+                  ),
+              ],
             );
           },
         ),
-      ),
+      ],
     );
   }
 }

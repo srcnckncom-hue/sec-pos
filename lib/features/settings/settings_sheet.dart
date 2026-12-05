@@ -8,6 +8,8 @@ import '../auth/session.dart';
 import '../management/areas_tables_screen.dart';
 import '../management/qr_codes_screen.dart';
 import 'business_settings_screen.dart';
+import 'campaigns_screen.dart';
+import 'settings_widgets.dart';
 import 'delete_account.dart';
 import 'printers_screen.dart';
 import 'qr_menu_settings_screen.dart';
@@ -40,7 +42,7 @@ void _push(BuildContext context, Widget screen) {
   final navigator = Navigator.of(context);
   navigator
     ..pop()
-    ..push(MaterialPageRoute<void>(builder: (_) => screen));
+    ..push(MaterialPageRoute<void>(builder: (_) => CompactText(child: screen)));
 }
 
 final List<_Item> _items = [
@@ -58,7 +60,7 @@ final List<_Item> _items = [
   _Item('QR Menü', Icons.phone_iphone_rounded, (c, _) => _push(c, const QrMenuSettingsScreen())),
   _Item('Cari Hesaplar', Icons.account_balance_wallet_rounded,
       (c, _) => _push(c, const CustomerAccountsScreen())),
-  const _Item('Kampanyalar', Icons.sell_rounded),
+  _Item('Kampanyalar', Icons.sell_rounded, (c, _) => _push(c, const CampaignsScreen())),
   const _Item('Tedarikçiler - Reçete Malzemeler', Icons.local_shipping_rounded),
   const _Item('Ek Ekran Ayarları', Icons.desktop_windows_rounded),
   const _Item('Entegrasyon', Icons.extension_rounded),

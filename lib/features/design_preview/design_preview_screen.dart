@@ -14,7 +14,7 @@ class DesignPreviewScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('SEC POS')),
+      appBar: AppBar(title: const Text('SEC ADİSYON')),
       body: ListView(
         padding: const EdgeInsets.all(AppSpacing.lg),
         children: [

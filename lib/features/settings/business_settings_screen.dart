@@ -103,7 +103,7 @@ class _FormState extends ConsumerState<_Form> {
             Transform.translate(
               offset: const Offset(0, -AppSpacing.sm),
               child: const Text(
-                'Şirket adını değiştirmek için SEC POS ile iletişime geçin.',
+                'Şirket adını değiştirmek için SEC ADİSYON ile iletişime geçin.',
                 style: TextStyle(color: AppColors.muted, fontSize: 12),
               ),
             ),

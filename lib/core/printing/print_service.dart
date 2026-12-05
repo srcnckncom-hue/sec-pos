@@ -12,12 +12,12 @@ import 'escpos.dart';
 /// - windows: bu bilgisayara kurulu yazıcı (yalnız Windows programı)
 /// - network: IP:port (genelde 9100), her cihazdan
 /// Bluetooth / USB henüz yok.
-Future<void> sendToPrinter(Printer printer, Uint8List bytes, {String doc = 'SEC POS'}) async {
+Future<void> sendToPrinter(Printer printer, Uint8List bytes, {String doc = 'SEC ADİSYON'}) async {
   final address = printer.address?.trim() ?? '';
   switch (printer.connection) {
     case 'windows':
       if (!canUseSystemPrinters) {
-        throw const PrintException('Bu yazıcı yalnız kurulu olduğu bilgisayardaki SEC POS programından yazdırır');
+        throw const PrintException('Bu yazıcı yalnız kurulu olduğu bilgisayardaki SEC ADİSYON programından yazdırır');
       }
       try {
         await printRawToSystemPrinter(address.isEmpty ? printer.name : address, bytes, doc: doc);

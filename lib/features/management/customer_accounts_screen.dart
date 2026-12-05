@@ -3,7 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/money/money.dart';
 import '../../core/supabase/supabase.dart';
+import '../../core/supabase/menu_images.dart';
+import '../../core/text/normalize.dart';
+import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
+import '../../core/widgets/list_card.dart';
+import '../settings/settings_widgets.dart';
 import '../../core/widgets/async_view.dart';
 import '../../core/widgets/dialogs.dart';
 import '../../data/models.dart';
@@ -57,54 +62,123 @@ class CustomerAccountsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final accounts = ref.watch(customerAccountsProvider);
-    final theme = Theme.of(context);
+    return SettingsPage(
+      title: 'Cari Hesaplar',
+      icon: Icons.account_balance_wallet_rounded,
+      bottom: SaveButton(onPressed: () => _edit(context, ref), label: 'Cari ekle'),
+      children: [
+        AsyncView<List<CustomerAccount>>(
+          value: accounts,
+          onRetry: () => ref.invalidate(customerAccountsProvider),
+          builder: (list) => _AccountList(
+            list: list,
+            onOpen: (a) => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => _AccountDetailScreen(accountId: a.id)),
+            ),
+            onEdit: (a) => _edit(context, ref, account: a),
+          ),
+        ),
+      ],
+    );
+  }
+}
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Cari hesaplar')),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _edit(context, ref),
-        icon: const Icon(Icons.add),
-        label: const Text('Cari ekle'),
-      ),
-      body: AsyncView<List<CustomerAccount>>(
-        value: accounts,
-        onRetry: () => ref.invalidate(customerAccountsProvider),
-        builder: (list) {
-          if (list.isEmpty) {
-            return const EmptyState(
-              icon: Icons.account_balance_wallet_outlined,
-              message: 'Henüz cari hesap yok.',
-            );
-          }
-          return ListView.separated(
-            padding: const EdgeInsets.only(bottom: 96),
-            itemCount: list.length,
-            separatorBuilder: (_, _) => const Divider(height: 1),
-            itemBuilder: (context, index) {
-              final account = list[index];
-              final owes = account.balanceKurus > 0;
-              return ListTile(
-                title: Text(account.name),
-                subtitle: account.phone == null ? null : Text(account.phone!),
-                trailing: Text(
-                  formatKurus(account.balanceKurus),
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: owes ? theme.colorScheme.error : null,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
+class _AccountList extends StatefulWidget {
+  const _AccountList({required this.list, required this.onOpen, required this.onEdit});
+
+  final List<CustomerAccount> list;
+  final ValueChanged<CustomerAccount> onOpen;
+  final ValueChanged<CustomerAccount> onEdit;
+
+  @override
+  State<_AccountList> createState() => _AccountListState();
+}
+
+class _AccountListState extends State<_AccountList> {
+  final _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final all = widget.list;
+    final receivable = all.where((a) => a.balanceKurus > 0).fold<int>(0, (s, a) => s + a.balanceKurus);
+    final debtors = all.where((a) => a.balanceKurus > 0).length;
+    final q = foldForSearch(_search.text);
+    final list = all
+        .where((a) => q.isEmpty || foldForSearch('${a.name} ${a.phone ?? ''}').contains(q))
+        .toList()
+      ..sort((a, b) => b.balanceKurus.compareTo(a.balanceKurus));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            StatBox(label: 'Toplam alacak', value: formatKurus(receivable), color: receivable > 0 ? AppColors.red : null),
+            const SizedBox(width: 8),
+            StatBox(label: 'Borçlu cari', value: '$debtors'),
+            const SizedBox(width: 8),
+            StatBox(label: 'Toplam cari', value: '${all.length}'),
+          ],
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _search,
+          onChanged: (_) => setState(() {}),
+          decoration: const InputDecoration(
+            isDense: true,
+            prefixIcon: Icon(Icons.search_rounded, size: 20),
+            hintText: 'Cari ara (ad, telefon)',
+            filled: true,
+            fillColor: Colors.white,
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 12),
+        if (all.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 32),
+            child: Text('Henüz cari hesap yok. Adisyonu cariye aktarınca ya da "Cari ekle" ile oluşur.',
+                textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
+          ),
+        for (final a in list)
+          ListCard(
+            title: a.name,
+            subtitle: [if (a.phone != null) a.phone!, if (a.note != null) a.note!].join(' · '),
+            initials: MenuImage.initials(a.name),
+            onTap: () => widget.onOpen(a),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      formatKurus(a.balanceKurus),
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: a.balanceKurus > 0 ? AppColors.red : AppColors.ink,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    Text(a.balanceKurus > 0 ? 'Borçlu' : (a.balanceKurus < 0 ? 'Alacaklı' : 'Kapalı'),
+                        style: const TextStyle(fontSize: 11, color: AppColors.muted)),
+                  ],
                 ),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => _AccountDetailScreen(accountId: account.id),
-                  ),
+                IconButton(
+                  tooltip: 'Düzenle',
+                  onPressed: () => widget.onEdit(a),
+                  icon: const Icon(Icons.edit_outlined, size: 20, color: AppColors.muted),
                 ),
-                onLongPress: () => _edit(context, ref, account: account),
-              );
-            },
-          );
-        },
-      ),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }
@@ -141,85 +215,88 @@ class _AccountDetailScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final accounts = ref.watch(customerAccountsProvider);
     final entries = ref.watch(accountEntriesProvider(accountId));
-    final theme = Theme.of(context);
     final account = accounts.value?.where((a) => a.id == accountId).firstOrNull;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(account?.name ?? 'Cari'),
-        actions: [
-          if (account != null)
-            IconButton(
-              tooltip: 'Düzenle',
-              icon: const Icon(Icons.edit_outlined),
-              onPressed: () => const CustomerAccountsScreen()._edit(context, ref, account: account),
-            ),
-        ],
-      ),
-      floatingActionButton: account == null
+    String date(DateTime d) => '${d.day.toString().padLeft(2, '0')}.'
+        '${d.month.toString().padLeft(2, '0')}.${d.year} '
+        '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+
+    return SettingsPage(
+      title: account?.name ?? 'Cari',
+      icon: Icons.person_outline_rounded,
+      bottom: account == null
           ? null
-          : FloatingActionButton.extended(
-              onPressed: () => _collect(context, ref, account),
-              icon: const Icon(Icons.payments_outlined),
-              label: const Text('Tahsilat al'),
+          : Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+                    onPressed: () => const CustomerAccountsScreen()._edit(context, ref, account: account),
+                    icon: const Icon(Icons.edit_outlined),
+                    label: const Text('Düzenle'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  flex: 2,
+                  child: SaveButton(onPressed: () => _collect(context, ref, account), label: 'Tahsilat al'),
+                ),
+              ],
             ),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (account != null)
+      children: [
+        if (account != null) ...[
+          Row(
+            children: [
+              StatBox(
+                label: 'Bakiye',
+                value: formatKurus(account.balanceKurus),
+                color: account.balanceKurus > 0 ? AppColors.red : null,
+              ),
+              const SizedBox(width: 8),
+              StatBox(label: 'Telefon', value: account.phone ?? '—'),
+            ],
+          ),
+          if (account.note != null)
             Padding(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Bakiye', style: theme.textTheme.labelLarge),
-                  Text(
-                    formatKurus(account.balanceKurus),
-                    style: theme.textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      fontFeatures: const [FontFeature.tabularFigures()],
+              padding: const EdgeInsets.only(top: 8),
+              child: InfoBanner(text: account.note!),
+            ),
+          const SizedBox(height: 16),
+        ],
+        const Text('HAREKETLER', style: TextStyle(fontSize: 11, letterSpacing: 1.5, color: AppColors.muted)),
+        const SizedBox(height: 8),
+        AsyncView<List<AccountEntry>>(
+          value: entries,
+          onRetry: () => ref.invalidate(accountEntriesProvider(accountId)),
+          builder: (list) {
+            if (list.isEmpty) {
+              return const Padding(
+                padding: EdgeInsets.symmetric(vertical: 24),
+                child: Text('Hareket yok.', textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
+              );
+            }
+            return Column(
+              children: [
+                for (final e in list)
+                  ListCard(
+                    title: e.note ?? (e.amountKurus > 0 ? 'Borç' : 'Tahsilat'),
+                    subtitle: date(e.createdAt),
+                    icon: e.amountKurus > 0 ? Icons.receipt_long_rounded : Icons.payments_rounded,
+                    trailing: Text(
+                      formatKurus(e.amountKurus),
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: e.amountKurus > 0 ? AppColors.red : AppColors.green,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                     ),
                   ),
-                  if (account.note != null) Text(account.note!),
-                ],
-              ),
-            ),
-          const Divider(height: 1),
-          Expanded(
-            child: AsyncView<List<AccountEntry>>(
-              value: entries,
-              onRetry: () => ref.invalidate(accountEntriesProvider(accountId)),
-              builder: (list) {
-                if (list.isEmpty) return const EmptyState(message: 'Hareket yok.');
-                return ListView.separated(
-                  padding: const EdgeInsets.only(bottom: 96),
-                  itemCount: list.length,
-                  separatorBuilder: (_, _) => const Divider(height: 1),
-                  itemBuilder: (context, index) {
-                    final entry = list[index];
-                    final d = entry.createdAt;
-                    final date = '${d.day.toString().padLeft(2, '0')}.'
-                        '${d.month.toString().padLeft(2, '0')}.${d.year} '
-                        '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
-                    return ListTile(
-                      title: Text(entry.note ?? (entry.amountKurus > 0 ? 'Borç' : 'Tahsilat')),
-                      subtitle: Text(date),
-                      trailing: Text(
-                        formatKurus(entry.amountKurus),
-                        style: TextStyle(
-                          fontWeight: FontWeight.w600,
-                          color: entry.amountKurus > 0 ? theme.colorScheme.error : null,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                    );
-                  },
-                );
-              },
-            ),
-          ),
-        ],
-      ),
+              ],
+            );
+          },
+        ),
+      ],
     );
   }
 }

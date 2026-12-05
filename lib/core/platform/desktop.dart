@@ -97,7 +97,7 @@ Future<List<SystemPrinter>> listSystemPrinters() async {
 
 /// Windows yazıcısına ham veri (ESC/POS) gönderir. Hata olursa açıklamalı
 /// [PlatformException] fırlatır.
-Future<void> printRawToSystemPrinter(String printer, Uint8List bytes, {String doc = 'SEC POS'}) async {
+Future<void> printRawToSystemPrinter(String printer, Uint8List bytes, {String doc = 'SEC ADİSYON'}) async {
   if (!canUseSystemPrinters) {
     throw PlatformException(code: 'unsupported', message: 'Bu cihazda bilgisayar yazıcısı kullanılamaz');
   }

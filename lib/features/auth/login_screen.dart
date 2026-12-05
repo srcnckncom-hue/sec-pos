@@ -315,7 +315,7 @@ class _BrandMark extends StatelessWidget {
       TextSpan(
         children: [
           TextSpan(text: 'SEC ', style: TextStyle(fontWeight: FontWeight.w700)),
-          TextSpan(text: 'POS', style: TextStyle(fontWeight: FontWeight.w400, fontStyle: FontStyle.italic)),
+          TextSpan(text: 'ADİSYON', style: TextStyle(fontWeight: FontWeight.w400, fontStyle: FontStyle.italic)),
         ],
       ),
       style: TextStyle(color: Colors.white, fontSize: 40, letterSpacing: 1),

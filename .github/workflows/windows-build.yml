@@ -1,6 +1,6 @@
 # Windows masaüstü programını derler. Çıktılar:
-#   SEC-POS-Kurulum  → kurulum sihirbazı (İleri > İleri > Kur; masaüstüne kısayol)
-#   SEC-POS-Windows  → kurulumsuz (zip'i aç, sec_pos.exe'yi çalıştır)
+#   SEC-ADISYON-Kurulum  → kurulum sihirbazı (İleri > İleri > Kur; masaüstüne kısayol)
+#   SEC-ADISYON-Windows  → kurulumsuz (zip'i aç, sec_pos.exe'yi çalıştır)
 # GitHub > Actions > "Windows derle" > Run workflow
 # İlk çalışmada windows/ klasörü yoksa oluşturur ve repoya yazar.
 name: Windows derle
@@ -59,8 +59,8 @@ jobs:
         shell: pwsh
         run: |
           $ver = (Select-String -Path pubspec.yaml -Pattern '^version:\s*(\S+)').Matches[0].Groups[1].Value -replace '\+','-'
-          Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath "SEC-POS-Windows-$ver.zip"
-          "ZIP_NAME=SEC-POS-Windows-$ver.zip" | Out-File -FilePath $env:GITHUB_ENV -Append
+          Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath "SEC-ADISYON-Windows-$ver.zip"
+          "ZIP_NAME=SEC-ADISYON-Windows-$ver.zip" | Out-File -FilePath $env:GITHUB_ENV -Append
 
       - name: Kurulum sihirbazı (Inno Setup)
         shell: pwsh
@@ -76,13 +76,13 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: SEC-POS-Kurulum
+          name: SEC-ADISYON-Kurulum
           path: build/installer/*.exe
           retention-days: 30
 
       - uses: actions/upload-artifact@v4
         with:
-          name: SEC-POS-Windows
+          name: SEC-ADISYON-Windows
           path: ${{ env.ZIP_NAME }}
           retention-days: 30
 

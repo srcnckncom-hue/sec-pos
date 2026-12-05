@@ -23,17 +23,25 @@ class SettingsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    // Ayar sayfalarında yazılar ana sayfadaki gibi küçük (%90).
+    final media = MediaQuery.of(context);
+    final wide = media.size.width >= 1000;
+    return MediaQuery(
+      data: media.copyWith(textScaler: const TextScaler.linear(0.9)),
+      child: Scaffold(
       body: SafeArea(
         child: Column(
           children: [
             BrandTopBar(
               badge: title.isEmpty ? 'S' : title[0],
               onBack: () => Navigator.of(context).maybePop(),
+              title: title,
             ),
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.all(AppSpacing.lg),
+                padding: wide
+                    ? EdgeInsets.symmetric(horizontal: (media.size.width - 1100) / 2 > 24 ? (media.size.width - 1100) / 2 : 24, vertical: 20)
+                    : const EdgeInsets.all(AppSpacing.lg),
                 children: [
                   Container(
                     margin: const EdgeInsets.only(bottom: AppSpacing.lg),
@@ -45,7 +53,7 @@ class SettingsPage extends StatelessWidget {
                     ),
                     child: Row(
                       children: [
-                        IconBox(icon: icon, size: 52),
+                        IconBox(icon: icon, size: 42),
                         const SizedBox(width: AppSpacing.lg),
                         Expanded(
                           child: Column(
@@ -55,12 +63,12 @@ class SettingsPage extends StatelessWidget {
                                 'GENEL AYARLAR',
                                 style: TextStyle(
                                   color: AppColors.muted,
-                                  fontSize: 13,
+                                  fontSize: 11,
                                   letterSpacing: 1.5,
-                                  fontWeight: FontWeight.w600,
+                                  fontWeight: FontWeight.w500,
                                 ),
                               ),
-                              Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+                              Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                             ],
                           ),
                         ),
@@ -83,6 +91,23 @@ class SettingsPage extends StatelessWidget {
           ],
         ),
       ),
+    ),
+    );
+  }
+}
+
+/// Ayar sayfalarındaki gibi küçük yazı (%90): SettingsPage kullanmayan
+/// ayar ekranlarını (ürünler, ödeme yöntemleri, oturma düzeni) sarar.
+class CompactText extends StatelessWidget {
+  const CompactText({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return MediaQuery(
+      data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(0.9)),
+      child: child,
     );
   }
 }

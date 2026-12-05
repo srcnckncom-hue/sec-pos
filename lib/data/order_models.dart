@@ -139,6 +139,10 @@ class CartLine {
   /// Siparişe özel fiyat (menü fiyatı yerine; patron/kasa). Null: menü fiyatı.
   int? customPriceKurus;
 
-  int get unitKurus => (customPriceKurus ?? item.priceKurus) + extraKurus;
+  /// Ekleme anındaki kampanya fiyatı (happy hour vb.; gösterim için, asıl
+  /// fiyatı sunucu hesaplar).
+  int? campaignKurus;
+
+  int get unitKurus => (customPriceKurus ?? campaignKurus ?? item.priceKurus) + extraKurus;
   int get totalKurus => unitKurus * quantity;
 }

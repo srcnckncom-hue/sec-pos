@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/platform/desktop.dart';
 import '../../data/table_calls.dart';
 import '../auth/session.dart';
 import 'desktop_theme.dart';
@@ -53,7 +54,7 @@ class DesktopFrame extends ConsumerWidget {
                       TextSpan(
                         children: [
                           TextSpan(text: 'SEC ', style: TextStyle(fontWeight: FontWeight.w700)),
-                          TextSpan(text: 'POS', style: TextStyle(fontWeight: FontWeight.w400, fontStyle: FontStyle.italic)),
+                          TextSpan(text: 'ADİSYON', style: TextStyle(fontWeight: FontWeight.w400, fontStyle: FontStyle.italic)),
                         ],
                       ),
                       style: TextStyle(color: Colors.white, fontSize: 20, letterSpacing: 0.5),
@@ -72,7 +73,8 @@ class DesktopFrame extends ConsumerWidget {
                     ),
                     if (session != null) ...[
                       const SizedBox(width: 16),
-                      Flexible(
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 260),
                         child: Text(
                           session.businessName,
                           overflow: TextOverflow.ellipsis,
@@ -80,7 +82,8 @@ class DesktopFrame extends ConsumerWidget {
                         ),
                       ),
                     ],
-                    const Spacer(),
+                    // Bağlantı, saat, hesap ve kapat en sağda.
+                    const Expanded(child: SizedBox()),
                     const _Clock(),
                     const SizedBox(width: 22),
                     if (session != null)
@@ -110,7 +113,10 @@ class DesktopFrame extends ConsumerWidget {
                           ),
                         ),
                       ),
-                    const SizedBox(width: 14),
+                    const SizedBox(width: 6),
+                    if (isDesktop)
+                      _TopIcon(icon: Icons.power_settings_new_rounded, onTap: closeProgram, tooltip: 'Programı kapat'),
+                    const SizedBox(width: 10),
                   ],
                 ),
               ),

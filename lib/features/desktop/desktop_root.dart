@@ -17,7 +17,9 @@ import '../management/customer_accounts_screen.dart';
 import '../management/menu_screen.dart';
 import '../order/order_screen.dart';
 import '../reports/reports_screen.dart';
+import '../settings/campaigns_screen.dart';
 import '../settings/settings_sheet.dart';
+import '../settings/settings_widgets.dart';
 import 'desktop_frame.dart';
 import 'desktop_theme.dart';
 
@@ -51,7 +53,7 @@ class DesktopDashboard extends ConsumerWidget {
   final VoidCallback onTables;
 
   void _push(BuildContext context, Widget screen) =>
-      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CompactText(child: screen)));
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -76,6 +78,8 @@ class DesktopDashboard extends ConsumerWidget {
       if (canPay)
         _Tile('Cariler', Icons.account_balance_wallet_rounded, const Color(0xFFC08BFF),
             () => _push(context, const CustomerAccountsScreen())),
+      if (owner)
+        _Tile('Kampanyalar', Icons.sell_rounded, const Color(0xFFFF9EC7), () => _push(context, const CampaignsScreen())),
       if (owner) _Tile('Ayarlar', Icons.settings_rounded, const Color(0xFFB0B7C8), () => showSettingsSheet(context)),
       if (isAdmin) _Tile('Admin', Icons.admin_panel_settings_rounded, const Color(0xFFFFE066), () => _push(context, const AdminScreen())),
       _Tile('Tam Ekran', Icons.fullscreen_rounded, const Color(0xFF9EE7FF), toggleFullScreen),

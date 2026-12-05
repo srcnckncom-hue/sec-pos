@@ -53,7 +53,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget build(BuildContext context) {
     final session = ref.watch(staffSessionProvider).value;
     final areas = ref.watch(areasProvider);
-    final businessName = session?.businessName ?? 'SEC POS';
+    final businessName = session?.businessName ?? 'SEC ADİSYON';
     final callCount = ref.watch(openCallsProvider).value?.length ?? 0;
 
     final side = useSideMenu(context);

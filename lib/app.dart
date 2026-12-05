@@ -12,7 +12,7 @@ class SecPosApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'SEC POS',
+      title: 'SEC ADİSYON',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
@@ -36,7 +36,7 @@ class ConfigMissingScreen extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('SEC POS', style: TextStyle(fontSize: 28)),
+              Text('SEC ADİSYON', style: TextStyle(fontSize: 28)),
               SizedBox(height: AppSpacing.md),
               Text(
                 'Ayar eksik: sunucu adresi bu derlemeye eklenmemiş.',

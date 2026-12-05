@@ -109,7 +109,7 @@ Uint8List testReceipt({required String businessName, required String printerName
     ..row('Örnek ürün', '125,00 TL')
     ..line()
     ..align('center')
-    ..text('SEC POS')
+    ..text('SEC ADİSYON')
     ..feed(4)
     ..cut();
   return p.build();

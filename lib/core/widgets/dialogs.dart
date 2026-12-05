@@ -184,7 +184,7 @@ void showMessage(BuildContext context, String message) {
   final entry = OverlayEntry(builder: (_) => _Toast(message: message));
   _toast = entry;
   overlay.insert(entry);
-  _toastTimer = Timer(const Duration(milliseconds: 2600), () {
+  _toastTimer = Timer(const Duration(milliseconds: 3200), () {
     if (_toast == entry) {
       entry.remove();
       _toast = null;
@@ -197,13 +197,59 @@ class _Toast extends StatelessWidget {
 
   final String message;
 
+  /// Hata / uyarı mesajı mı (turuncu kutu)?
+  bool get _isProblem {
+    final m = message.toLowerCase();
+    return const ['amadı', 'emedi', 'amaz', 'emez', 'hata', 'yok', 'geçersiz', 'dolmuş', 'önce ', 'kontrol edin']
+        .any(m.contains);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final top = MediaQuery.of(context).padding.top + AppSpacing.sm;
+    final media = MediaQuery.of(context);
+    final wide = media.size.width >= 600;
+    final gradient = _isProblem
+        ? const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFFE9A84E), Color(0xFFD27D3A)],
+          )
+        : AppColors.orangeGradient;
+    final box = Container(
+      width: wide ? 210 : null,
+      height: wide ? 170 : null,
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+      decoration: BoxDecoration(
+        gradient: gradient,
+        boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 18, offset: Offset(0, 8))],
+      ),
+      child: Column(
+        mainAxisSize: wide ? MainAxisSize.max : MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(width: 34, height: 4, color: Colors.white.withValues(alpha: 0.5)),
+              const Spacer(),
+              Icon(_isProblem ? Icons.error_outline_rounded : Icons.check_circle_outline_rounded,
+                  color: Colors.white, size: 20),
+            ],
+          ),
+          if (wide) const Spacer() else const SizedBox(height: 10),
+          Text(
+            message,
+            maxLines: 5,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w500, height: 1.3),
+          ),
+          if (wide) const Spacer(),
+        ],
+      ),
+    );
     return Positioned(
-      top: top,
-      left: AppSpacing.lg,
-      right: AppSpacing.lg,
+      right: wide ? 24 : 16,
+      left: wide ? null : 16,
+      bottom: media.padding.bottom + (wide ? 24 : 16),
       child: IgnorePointer(
         child: TweenAnimationBuilder<double>(
           tween: Tween(begin: 0, end: 1),
@@ -211,29 +257,9 @@ class _Toast extends StatelessWidget {
           curve: Curves.easeOut,
           builder: (context, t, child) => Opacity(
             opacity: t,
-            child: Transform.translate(offset: Offset(0, -20 * (1 - t)), child: child),
+            child: Transform.translate(offset: Offset(0, 24 * (1 - t)), child: child),
           ),
-          child: Material(
-            color: Colors.white,
-            elevation: 8,
-            shadowColor: Colors.black26,
-            borderRadius: BorderRadius.zero,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md + 2),
-              child: Row(
-                children: [
-                  const Icon(Icons.info_outline, color: AppColors.primary),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Text(
-                      message,
-                      style: const TextStyle(color: Colors.black, fontSize: 15, fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+          child: Material(type: MaterialType.transparency, child: box),
         ),
       ),
     );

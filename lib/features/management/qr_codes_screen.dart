@@ -70,7 +70,7 @@ class _QrCodesScreenState extends ConsumerState<QrCodesScreen> {
 
   Future<void> _downloadPdf(List<DiningTable> tables, Map<String, String> areaNames) async {
     if (tables.isEmpty) return;
-    final business = ref.read(staffSessionProvider).value?.businessName ?? 'SEC POS';
+    final business = ref.read(staffSessionProvider).value?.businessName ?? 'SEC ADİSYON';
     setState(() => _busy = true);
     try {
       final bytes = await tablesQrPdf(
