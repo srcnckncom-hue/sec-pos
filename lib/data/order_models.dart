@@ -100,6 +100,8 @@ class TableOrder {
     required this.paidKurus,
     required this.remainingKurus,
     required this.lines,
+    this.isHotel = false,
+    this.hotelRoom,
   });
 
   factory TableOrder.fromRow(DbRow row, List<OrderLine> lines) => TableOrder(
@@ -110,6 +112,8 @@ class TableOrder {
         paidKurus: _int(row['paid_kurus']),
         remainingKurus: _int(row['remaining_kurus']),
         lines: lines,
+        isHotel: row['is_hotel'] as bool? ?? false,
+        hotelRoom: row['hotel_room'] as String?,
       );
 
   final String id;
@@ -119,6 +123,10 @@ class TableOrder {
   final int paidKurus;
   final int remainingKurus;
   final List<OrderLine> lines;
+
+  /// Otel müşterisi: otel fiyatı olan ürünler o fiyatla yazılır.
+  final bool isHotel;
+  final String? hotelRoom;
 
   List<OrderLine> get activeLines => lines.where((l) => !l.isCancelled).toList();
   List<OrderLine> get unpaidLines => lines.where((l) => l.unpaidQuantity > 0).toList();
@@ -143,6 +151,12 @@ class CartLine {
   /// fiyatı sunucu hesaplar).
   int? campaignKurus;
 
-  int get unitKurus => (customPriceKurus ?? campaignKurus ?? item.priceKurus) + extraKurus;
+  /// Otel müşterisi adisyonunda ürünün otel fiyatı (gösterim için).
+  int? hotelKurus;
+
+  /// Elle fiyat yoksa geçerli fiyat: otel > kampanya > menü.
+  int get baseKurus => hotelKurus ?? campaignKurus ?? item.priceKurus;
+
+  int get unitKurus => (customPriceKurus ?? baseKurus) + extraKurus;
   int get totalKurus => unitKurus * quantity;
 }

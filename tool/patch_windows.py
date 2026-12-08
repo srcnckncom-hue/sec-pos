@@ -218,4 +218,45 @@ const flutter::EncodableValue* SecPosArg(const flutter::EncodableMap& args, cons
                   "  g_window_channel = nullptr;\n  if (flutter_controller_) {\n    flutter_controller_ = nullptr;", 1)
     fw.write_text(c, encoding="utf-8")
 
+# --- Uyarı sesi: aynı kanala "playSound" {bytes: WAV} eklenir (winmm PlaySound).
+# Ayrı işaretle eklenir; v2 kanalı olan dosyaya da sonradan uygulanır.
+c = fw.read_text(encoding="utf-8")
+SOUND = "// SECPOS_SOUND v1"
+if SOUND not in c:
+    sound_helpers = r"""
+#include <mmsystem.h>
+#pragma comment(lib, "winmm.lib")
+
+""" + SOUND + r"""
+namespace {
+std::vector<uint8_t> g_sound_bytes;
+
+void SecPosPlaySound(const std::vector<uint8_t>& wav) {
+  PlaySoundW(nullptr, nullptr, 0);
+  g_sound_bytes = wav;
+  if (g_sound_bytes.empty()) return;
+  PlaySoundW(reinterpret_cast<LPCWSTR>(g_sound_bytes.data()), nullptr,
+             SND_MEMORY | SND_ASYNC | SND_NODEFAULT);
+}
+}  // namespace
+"""
+    first_ns = c.index("FlutterWindow::FlutterWindow")
+    c = c[:first_ns] + sound_helpers + "\n" + c[first_ns:]
+    tail = "        } else {\n          result->NotImplemented();"
+    if tail not in c:
+        sys.exit("flutter_window.cpp: method channel else-branch not found")
+    branch = r"""        } else if (method == "playSound") {
+          const auto* args = std::get_if<flutter::EncodableMap>(call.arguments());
+          const flutter::EncodableValue* bytes = args ? SecPosArg(*args, "bytes") : nullptr;
+          const auto* data = bytes ? std::get_if<std::vector<uint8_t>>(bytes) : nullptr;
+          if (data == nullptr) {
+            result->Error("bad_args", "bytes gerekli");
+            return;
+          }
+          SecPosPlaySound(*data);
+          result->Success();
+""" + tail
+    c = c.replace(tail, branch, 1)
+    fw.write_text(c, encoding="utf-8")
+
 print("windows: SEC POS ayarlari yapildi")

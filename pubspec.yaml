@@ -2,7 +2,7 @@ name: sec_pos
 description: "SEC POS: kafe ve restoranlar için QR menü, garson çağırma ve adisyon."
 publish_to: "none"
 
-version: 0.16.1+18
+version: 0.17.0+19
 
 environment:
   sdk: ^3.9.0
@@ -25,6 +25,9 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  # Uyarı sesi (Windows programında sağ alttaki bildirimle çalar).
+  assets:
+    - assets/sounds/alert.wav
   # Poppins (SIL Open Font License 1.1, assets/fonts/OFL.txt). Uygulamaya gömülü;
   # çalışma anında indirilmez.
   fonts:

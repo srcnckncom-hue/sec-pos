@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../platform/desktop.dart';
 import '../supabase/supabase.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
@@ -184,6 +185,7 @@ void showMessage(BuildContext context, String message) {
   final entry = OverlayEntry(builder: (_) => _Toast(message: message));
   _toast = entry;
   overlay.insert(entry);
+  unawaited(playAlertSound());
   _toastTimer = Timer(const Duration(milliseconds: 3200), () {
     if (_toast == entry) {
       entry.remove();
@@ -208,31 +210,28 @@ class _Toast extends StatelessWidget {
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
     final wide = media.size.width >= 600;
-    final gradient = _isProblem
-        ? const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFFE9A84E), Color(0xFFD27D3A)],
-          )
-        : AppColors.orangeGradient;
+    // Beyaz kutu; üstte renkli şerit (başarı: turkuaz, uyarı: turuncu).
+    final tone = _isProblem ? const Color(0xFFE08A2E) : AppColors.primary;
     final box = Container(
       width: wide ? 210 : null,
       height: wide ? 170 : null,
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
       decoration: BoxDecoration(
-        gradient: gradient,
+        color: Colors.white,
+        border: Border(top: BorderSide(color: tone, width: 4)),
         boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 18, offset: Offset(0, 8))],
       ),
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
       child: Column(
         mainAxisSize: wide ? MainAxisSize.max : MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Container(width: 34, height: 4, color: Colors.white.withValues(alpha: 0.5)),
+              Text(_isProblem ? 'UYARI' : 'BİLGİ',
+                  style: TextStyle(color: tone, fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: 1.5)),
               const Spacer(),
               Icon(_isProblem ? Icons.error_outline_rounded : Icons.check_circle_outline_rounded,
-                  color: Colors.white, size: 20),
+                  color: tone, size: 20),
             ],
           ),
           if (wide) const Spacer() else const SizedBox(height: 10),
@@ -240,7 +239,7 @@ class _Toast extends StatelessWidget {
             message,
             maxLines: 5,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w500, height: 1.3),
+            style: const TextStyle(color: AppColors.ink, fontSize: 13, fontWeight: FontWeight.w500, height: 1.3),
           ),
           if (wide) const Spacer(),
         ],

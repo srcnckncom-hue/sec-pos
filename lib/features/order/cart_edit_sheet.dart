@@ -203,13 +203,13 @@ class _CartLineEditorState extends State<_CartLineEditor> {
   String? _extraError;
 
   int get _extraKurus => _extra.text.trim().isEmpty ? 0 : (parseKurus(_extra.text) ?? -1);
-  int get _base => _customPrice ?? widget.line.campaignKurus ?? widget.line.item.priceKurus;
+  int get _base => _customPrice ?? widget.line.baseKurus;
   int get _total => (_base + (_extraKurus < 0 ? 0 : _extraKurus)) * _quantity;
 
   Future<void> _pricePad() async {
     final value = await showPricePad(context, title: widget.line.item.name, initialKurus: _base);
     if (value != null && mounted) {
-      setState(() => _customPrice = value == widget.line.item.priceKurus ? null : value);
+      setState(() => _customPrice = value == widget.line.baseKurus ? null : value);
     }
   }
 
@@ -263,7 +263,7 @@ class _CartLineEditorState extends State<_CartLineEditor> {
               icon: Icon(widget.canEditPrice ? Icons.edit_rounded : Icons.sell_outlined, size: 16),
               label: Text(
                 _customPrice == null
-                    ? 'Fiyat ${formatKurus(item.priceKurus)}'
+                    ? 'Fiyat ${formatKurus(widget.line.baseKurus)}${widget.line.hotelKurus != null ? ' (otel)' : ''}'
                     : 'Fiyat ${formatKurus(_customPrice!)} (menüde ${formatKurus(item.priceKurus)})',
                 style: const TextStyle(fontSize: 14),
               ),

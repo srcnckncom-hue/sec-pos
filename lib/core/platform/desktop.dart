@@ -49,6 +49,26 @@ class DesktopShortcuts extends StatelessWidget {
   }
 }
 
+// ---------------------------------------------------------------- uyarı sesi
+
+Uint8List? _alertBytes;
+
+/// Uyarı sesi (assets/sounds/alert.wav). Yalnız Windows programında çalar;
+/// eski derlemede ya da ses çalınamazsa sessiz geçer.
+Future<void> playAlertSound() async {
+  if (kIsWeb || defaultTargetPlatform != TargetPlatform.windows) return;
+  try {
+    _alertBytes ??= (await rootBundle.load('assets/sounds/alert.wav')).buffer.asUint8List();
+    await _channel.invokeMethod<void>('playSound', {'bytes': _alertBytes});
+  } on MissingPluginException {
+    // Eski derleme: ses kanalı yok.
+  } on PlatformException {
+    // Ses aygıtı yok ya da meşgul.
+  } on FlutterError {
+    // Ses dosyası pakette yok.
+  }
+}
+
 // ---------------------------------------------------------------- yazıcılar
 
 /// Bilgisayara kurulu (Windows) yazıcı.

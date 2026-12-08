@@ -193,6 +193,7 @@ class MenuItem {
     this.isFavorite = false,
     this.trackStock = false,
     this.stockQty = 0,
+    this.hotelPriceKurus,
   });
 
   factory MenuItem.fromRow(DbRow row) => MenuItem(
@@ -207,6 +208,7 @@ class MenuItem {
         isFavorite: row['is_favorite'] as bool? ?? false,
         trackStock: row['track_stock'] as bool? ?? false,
         stockQty: _int(row['stock_qty']),
+        hotelPriceKurus: (row['hotel_price_kurus'] as num?)?.toInt(),
       );
 
   final String id;
@@ -222,6 +224,9 @@ class MenuItem {
   /// Stok takibi açıksa kalan adet (eksi olabilir; satış durmaz).
   final bool trackStock;
   final int stockQty;
+
+  /// Otel müşterisine özel fiyat (isteğe bağlı). Null: normal fiyat.
+  final int? hotelPriceKurus;
 }
 
 class PaymentMethod {
@@ -304,6 +309,7 @@ class OrderSummary {
     required this.openedAt,
     this.note,
     this.qrItemCount = 0,
+    this.isHotel = false,
   });
 
   factory OrderSummary.fromRow(DbRow row) => OrderSummary(
@@ -316,6 +322,7 @@ class OrderSummary {
         openedAt: DateTime.parse(_str(row['opened_at'])).toLocal(),
         note: row['note'] as String?,
         qrItemCount: _int(row['qr_item_count']),
+        isHotel: row['is_hotel'] as bool? ?? false,
       );
 
   final String id;
@@ -329,6 +336,9 @@ class OrderSummary {
 
   /// QR menüden gelen (iptal edilmemiş) ürün adedi.
   final int qrItemCount;
+
+  /// Otel müşterisi adisyonu (otel fiyatları).
+  final bool isHotel;
 }
 
 /// Masanın bölümüyle birlikte adı: "Bahçe > Masa 4" (bölüm bilinmiyorsa yalnız masa).

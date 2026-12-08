@@ -14,6 +14,7 @@ final areasProvider = FutureProvider<List<Area>>((ref) async {
       .select()
       .eq('business_id', businessId)
       .eq('active', true)
+      .eq('is_quick', false)
       .order('sort_order')
       .order('created_at');
   return rows.map(Area.fromRow).toList();
@@ -26,6 +27,7 @@ final tablesProvider = FutureProvider<List<DiningTable>>((ref) async {
       .select()
       .eq('business_id', businessId)
       .eq('active', true)
+      .eq('is_quick', false)
       .order('sort_order')
       .order('created_at');
   return rows.map(DiningTable.fromRow).toList();
@@ -106,7 +108,7 @@ final openOrdersProvider = FutureProvider<List<OrderSummary>>((ref) async {
   final businessId = await currentBusinessId(ref);
   final rows = await supabase
       .from('order_summaries')
-      .select('id, table_id, label, note, total_kurus, remaining_kurus, item_count, qr_item_count, opened_at')
+      .select('id, table_id, label, note, total_kurus, remaining_kurus, item_count, qr_item_count, is_hotel, opened_at')
       .eq('business_id', businessId)
       .eq('status', 'open')
       .order('opened_at');

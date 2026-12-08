@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/money/money.dart';
 import '../../core/platform/desktop.dart';
 import '../../core/text/normalize.dart';
+import '../../core/widgets/dialogs.dart';
+import '../../data/order_api.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
 import '../../data/table_calls.dart';
@@ -47,6 +49,18 @@ class _DesktopRootState extends ConsumerState<DesktopRoot> {
 
 // ------------------------------------------------------------------ pano
 
+/// Hızlı sipariş: masa seçmeden satış (paket, tezgâh). Gizli "Hızlı Sipariş"
+/// masası açılır; açık hızlı sipariş varsa ona devam edilir.
+Future<void> openQuickOrder(BuildContext context) async {
+  DiningTable? table;
+  final ok = await runAction(context, () async {
+    table = await quickOrderTable();
+  });
+  final quick = table;
+  if (!ok || quick == null || !context.mounted) return;
+  await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => OrderScreen(table: quick)));
+}
+
 class DesktopDashboard extends ConsumerWidget {
   const DesktopDashboard({super.key, required this.onTables});
 
@@ -71,6 +85,8 @@ class DesktopDashboard extends ConsumerWidget {
 
     final tiles = <_Tile>[
       _Tile('Masalar', Icons.table_restaurant_rounded, const Color(0xFFFF6B8B), onTables),
+      if (session?.canTakeOrders ?? false)
+        _Tile('Hızlı Sipariş', Icons.bolt_rounded, const Color(0xFFFFD54F), () => openQuickOrder(context)),
       _Tile('QR İstekleri', Icons.qr_code_2_rounded, const Color(0xFF7C9BFF), () => showCallsSheet(context),
           badge: calls.length),
       if (owner) _Tile('Ürünler', Icons.restaurant_menu_rounded, const Color(0xFFFFB86B), () => _push(context, const MenuScreen())),
@@ -375,6 +391,7 @@ class _DesktopTablesState extends ConsumerState<DesktopTables> {
       onBell: () => showCallsSheet(context),
       leftRail: [
         RailButton(icon: Icons.home_rounded, label: 'Ana Sayfa', onTap: widget.onHome),
+        RailButton(icon: Icons.bolt_rounded, label: 'Hızlı', onTap: () => openQuickOrder(context)),
         RailButton(icon: Icons.search_rounded, label: 'Ara', onTap: () => setState(() {
               _searching = !_searching;
               if (!_searching) _search.clear();
@@ -483,6 +500,7 @@ class _DeskTableCard extends StatelessWidget {
     final since = open ? orders.map((o) => o.openedAt).reduce((a, b) => a.isBefore(b) ? a : b) : null;
     final note = orders.map((o) => o.note).whereType<String>().where((n) => n.trim().isNotEmpty).firstOrNull;
     final qr = orders.fold<int>(0, (s, o) => s + o.qrItemCount);
+    final hotel = orders.any((o) => o.isHotel);
     final kinds = {for (final c in calls) c.kind};
     final gradient = kinds.contains(CallKind.bill)
         ? DeskColors.warm
@@ -515,6 +533,7 @@ class _DeskTableCard extends StatelessWidget {
                       color: light ? const Color(0xFFE3E0EA) : Colors.white.withValues(alpha: 0.45),
                     ),
                     const Spacer(),
+                    if (hotel) Icon(Icons.hotel_rounded, size: 15, color: soft),
                     for (final k in kinds) Padding(
                       padding: const EdgeInsets.only(left: 4),
                       child: Icon(callIcon(k), size: 16, color: Colors.white),

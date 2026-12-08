@@ -148,6 +148,7 @@ Future<void> _editItem(
     'name': result.name,
     'category_id': result.categoryId,
     'price_kurus': result.priceKurus,
+    'hotel_price_kurus': result.hotelPriceKurus,
     'description': result.description,
     'available': result.available,
     'is_favorite': result.isFavorite,
@@ -719,6 +720,11 @@ class _ProductCard extends StatelessWidget {
                             formatKurus(item.priceKurus),
                             style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800),
                           ),
+                          if (item.hotelPriceKurus != null)
+                            Text(
+                              '  Otel ${formatKurus(item.hotelPriceKurus!)}',
+                              style: const TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w500),
+                            ),
                           const SizedBox(width: 6),
                           const Icon(Icons.edit, color: Colors.white, size: 18),
                         ],
@@ -786,6 +792,7 @@ class _ProductRow extends StatelessWidget {
         ),
         subtitle: Text([
           formatKurus(item.priceKurus),
+          if (item.hotelPriceKurus != null) 'Otel ${formatKurus(item.hotelPriceKurus!)}',
           if (!item.available) 'Satışta değil',
           if (item.trackStock) 'Stok ${item.stockQty}',
         ].join(' · ')),
@@ -1212,6 +1219,7 @@ class _ItemEdit {
     this.name = '',
     this.categoryId = '',
     this.priceKurus = 0,
+    this.hotelPriceKurus,
     this.description,
     this.available = true,
     this.isFavorite = false,
@@ -1224,6 +1232,9 @@ class _ItemEdit {
   final String name;
   final String categoryId;
   final int priceKurus;
+
+  /// Otel müşterisine özel fiyat; null: yok (normal fiyat).
+  final int? hotelPriceKurus;
   final String? description;
   final bool available;
   final bool isFavorite;
@@ -1258,6 +1269,11 @@ class _ItemDialogState extends State<_ItemDialog> {
   late final _price = TextEditingController(
     text: widget.item == null ? '' : kurusToInput(widget.item!.priceKurus),
   );
+  late final _hotelPrice = TextEditingController(
+    text: widget.item?.hotelPriceKurus == null ? '' : kurusToInput(widget.item!.hotelPriceKurus!),
+  );
+  late bool _hasHotelPrice = widget.item?.hotelPriceKurus != null;
+  String? _hotelPriceError;
   late final _description = TextEditingController(text: widget.item?.description ?? '');
   late String _categoryId = widget.item?.categoryId ?? widget.categoryId;
   late bool _available = widget.item?.available ?? true;
@@ -1273,6 +1289,7 @@ class _ItemDialogState extends State<_ItemDialog> {
   void dispose() {
     _name.dispose();
     _price.dispose();
+    _hotelPrice.dispose();
     _description.dispose();
     _stock.dispose();
     super.dispose();
@@ -1286,6 +1303,11 @@ class _ItemDialogState extends State<_ItemDialog> {
       return;
     }
     if (name.isEmpty) return;
+    final hotelPrice = _hasHotelPrice ? parseKurus(_hotelPrice.text) : null;
+    if (_hasHotelPrice && hotelPrice == null) {
+      setState(() => _hotelPriceError = 'Otel fiyatını yazın (ör. 40 ya da 37,50)');
+      return;
+    }
     final stockText = _stock.text.trim();
     final stock = int.tryParse(stockText.replaceAll('−', '-'));
     if (_trackStock && stock == null) {
@@ -1297,6 +1319,7 @@ class _ItemDialogState extends State<_ItemDialog> {
       name: name,
       categoryId: _categoryId,
       priceKurus: price,
+      hotelPriceKurus: hotelPrice,
       description: description.isEmpty ? null : description,
       available: _available,
       isFavorite: _favorite,
@@ -1338,6 +1361,24 @@ class _ItemDialogState extends State<_ItemDialog> {
                 errorText: _priceError,
               ),
             ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Otel fiyatı'),
+              subtitle: const Text('Otel müşterisi adisyonunda bu fiyat uygulanır'),
+              value: _hasHotelPrice,
+              onChanged: (v) => setState(() => _hasHotelPrice = v),
+            ),
+            if (_hasHotelPrice)
+              TextField(
+                controller: _hotelPrice,
+                autofocus: _hotelPrice.text.isEmpty,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(
+                  labelText: 'Otel fiyatı',
+                  suffixText: '₺',
+                  errorText: _hotelPriceError,
+                ),
+              ),
             const SizedBox(height: AppSpacing.md),
             DropdownButtonFormField<String>(
               initialValue: _categoryId,

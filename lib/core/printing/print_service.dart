@@ -109,6 +109,9 @@ Uint8List billReceipt({
     ..row('Tarih', '${two(now.day)}.${two(now.month)}.${now.year} ${two(now.hour)}:${two(now.minute)}');
   if (staffName != null) p.row('Personel', staffName);
   if (order.label != null && order.label!.isNotEmpty) p.row('Adisyon', order.label!);
+  if (order.isHotel) {
+    p.row('Otel müşterisi', (order.hotelRoom ?? '').isEmpty ? 'Evet' : 'Oda ${order.hotelRoom}');
+  }
   p.line();
 
   for (final l in order.lines.where((l) => !l.isCancelled)) {

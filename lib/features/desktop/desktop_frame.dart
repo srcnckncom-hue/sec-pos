@@ -217,12 +217,22 @@ class _ClockState extends State<_Clock> {
 
 /// Sol şerit düğmesi: simge + kısa yazı.
 class RailButton extends StatelessWidget {
-  const RailButton({super.key, required this.icon, required this.label, required this.onTap, this.badge = 0});
+  const RailButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.badge = 0,
+    this.active = false,
+  });
 
   final IconData icon;
   final String label;
   final VoidCallback? onTap;
   final int badge;
+
+  /// Açık durumdaki seçenek (ör. otel müşterisi): vurgulu zemin.
+  final bool active;
 
   @override
   Widget build(BuildContext context) {
@@ -231,7 +241,10 @@ class RailButton extends StatelessWidget {
       onTap: onTap,
       child: Container(
         height: 74,
-        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Colors.white.withValues(alpha: 0.08)))),
+        decoration: BoxDecoration(
+          color: active ? DeskColors.accent.withValues(alpha: 0.35) : null,
+          border: Border(bottom: BorderSide(color: Colors.white.withValues(alpha: 0.08))),
+        ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [

@@ -41,6 +41,11 @@ class ReportData {
     required this.daily,
     required this.staff,
     required this.tables,
+    this.areas = const [],
+    this.subcategories = const [],
+    this.hotelTotal = 0,
+    this.hotelOrders = 0,
+    this.resetAt,
   });
 
   factory ReportData.fromJson(Map<String, dynamic> j) => ReportData(
@@ -85,6 +90,27 @@ class ReportData {
           for (final t in _list(j['tables']))
             NamedAmount(name: _str(t['name']), amountKurus: _int(t['amount_kurus']), count: _int(t['orders'])),
         ],
+        areas: [
+          for (final a in _list(j['areas']))
+            NamedAmount(
+              name: _str(a['name']),
+              amountKurus: _int(a['amount_kurus']),
+              count: _int(a['orders']),
+              extra: '${_int(a['quantity'])}',
+            ),
+        ],
+        subcategories: [
+          for (final c in _list(j['subcategories']))
+            NamedAmount(
+              name: _str(c['name']),
+              amountKurus: _int(c['amount_kurus']),
+              count: _int(c['quantity']),
+              extra: _str(c['parent']),
+            ),
+        ],
+        hotelTotal: _int(j['hotel_total']),
+        hotelOrders: _int(j['hotel_orders']),
+        resetAt: j['reset_at'] == null ? null : DateTime.tryParse(_str(j['reset_at']))?.toLocal(),
       );
 
   final int paymentsTotal;
@@ -107,6 +133,24 @@ class ReportData {
   final List<({DateTime date, int amountKurus})> daily;
   final List<NamedAmount> staff;
   final List<NamedAmount> tables;
+
+  /// Masa kategorisi (bölüm): count = adisyon, extra = satılan ürün adedi.
+  final List<NamedAmount> areas;
+
+  /// Alt kategoriler: count = adet, extra = ana kategori adı.
+  final List<NamedAmount> subcategories;
+
+  /// Otel müşterisi adisyonlarının satışı.
+  final int hotelTotal;
+  final int hotelOrders;
+
+  /// Raporlar bu andan başlıyor (sıfırlandıysa).
+  final DateTime? resetAt;
+}
+
+/// Raporları sıfırlar (yalnız patron; veri silinmez). [undo]: geri alır.
+Future<void> resetReports({bool undo = false}) async {
+  await supabase.rpc('reset_reports', params: {'p_undo': undo});
 }
 
 typedef ReportRange = ({DateTime from, DateTime to});

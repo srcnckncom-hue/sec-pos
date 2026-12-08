@@ -53,6 +53,10 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
 
   /// Adisyonda işaretlenen kalemler (toplu ödeme / silme).
   final Set<String> _checked = {};
+
+  /// Adisyon açılmadan "otel müşterisi" seçildiyse ilk gönderimde uygulanır.
+  bool _pendingHotel = false;
+  String? _pendingRoom;
   OrderChangesSubscription? _subscription;
 
   String get _tableId => widget.table.id;
@@ -137,10 +141,10 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
     final value = await showPricePad(
       context,
       title: line.item.name,
-      initialKurus: line.customPriceKurus ?? line.campaignKurus ?? line.item.priceKurus,
+      initialKurus: line.customPriceKurus ?? line.baseKurus,
     );
     if (value != null && mounted) {
-      setState(() => line.customPriceKurus = value == line.item.priceKurus ? null : value);
+      setState(() => line.customPriceKurus = value == line.baseKurus ? null : value);
     }
   }
 
@@ -217,9 +221,16 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
     final lines = _cart.values.toList();
     final ok = await _run(() async {
       final orderId = order?.id ?? await openOrder(_tableId);
+      if (order == null && _pendingHotel) {
+        await setOrderHotel(orderId, true, room: _pendingRoom);
+      }
       await addOrderItems(orderId, lines);
       _selectedOrderId = orderId;
     }, success: 'Sipariş gönderildi');
+    if (ok) {
+      _pendingHotel = false;
+      _pendingRoom = null;
+    }
     if (ok && mounted) {
       // Mutfak / bar fişleri (kategoriye atanmış yazıcılara).
       final note = await printKitchenTickets(
@@ -435,6 +446,39 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
     if (ok) await _afterClose();
   }
 
+  bool _isHotel(TableOrder? order) => order?.isHotel ?? _pendingHotel;
+
+  /// Otel müşterisi seç / kaldır (patron, kasa). Otel fiyatı girilmiş
+  /// ürünler o fiyatla yazılır; ödenmemiş kalemler yeniden fiyatlanır.
+  Future<void> _hotel(TableOrder? order) async {
+    if (!_canEditPrice) {
+      showMessage(context, 'Otel müşterisini patron ya da kasa seçebilir');
+      return;
+    }
+    final result = await showAppSheet<(bool, String?)>(
+      context: context,
+      maxWidth: 440,
+      builder: (_) => _HotelDialog(
+        hotel: _isHotel(order),
+        room: order == null ? _pendingRoom : order.hotelRoom,
+      ),
+    );
+    if (result == null || !mounted) return;
+    final (hotel, room) = result;
+    if (order == null) {
+      setState(() {
+        _pendingHotel = hotel;
+        _pendingRoom = hotel ? room : null;
+      });
+      showMessage(context, hotel ? 'Otel müşterisi: otel fiyatları uygulanacak' : 'Otel müşterisi kaldırıldı');
+      return;
+    }
+    await _run(
+      () => setOrderHotel(order.id, hotel, room: room),
+      success: hotel ? 'Otel müşterisi: otel fiyatları uygulandı' : 'Otel fiyatları kaldırıldı',
+    );
+  }
+
   Future<void> _editNote(TableOrder order) async {
     final note = await nameDialog(
       context,
@@ -481,6 +525,13 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
                 title: const Text('Masa notu'),
                 onTap: () => Navigator.of(context).pop('note'),
               ),
+            if (session.canTakePayment)
+              ListTile(
+                leading: const Icon(Icons.hotel_rounded),
+                title: const Text('Otel müşterisi'),
+                subtitle: Text(_isHotel(order) ? 'Açık · otel fiyatları' : 'Otel fiyatlarını uygula'),
+                onTap: () => Navigator.of(context).pop('hotel'),
+              ),
             ListTile(
               leading: const Icon(Icons.refresh),
               title: const Text('Yenile'),
@@ -500,6 +551,8 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
         await _split(order!);
       case 'note':
         await _editNote(order!);
+      case 'hotel':
+        await _hotel(order);
       case 'reload':
         _reload();
     }
@@ -644,6 +697,12 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
           label: 'Cari',
           onTap: guard(order == null || order.remainingKurus <= 0 || !canPay ? null : () => _pay(order, kind: PaymentKind.account)),
         ),
+        RailButton(
+          icon: Icons.hotel_rounded,
+          label: 'Otel',
+          active: _isHotel(order),
+          onTap: guard(canPay ? () => _hotel(order) : null),
+        ),
         RailButton(icon: Icons.print_rounded, label: 'Yazdır', onTap: guard(() => _printCurrent(order))),
         RailButton(icon: Icons.cancel_outlined, label: 'İptal', onTap: guard(() => _trash(order, session))),
         RailButton(icon: Icons.more_horiz_rounded, label: 'Diğer', onTap: guard(() => _more(order, session))),
@@ -729,6 +788,12 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
         ? null
         : orderList.firstWhere((o) => o.id == _selectedOrderId, orElse: () => orderList.first);
 
+    // Otel müşterisiyse sepetteki ürünler otel fiyatıyla görünür.
+    final hotel = _isHotel(order);
+    for (final line in _cart.values) {
+      line.hotelKurus = hotel ? line.item.hotelPriceKurus : null;
+    }
+
     final ids = {for (final c in categories) c.id};
     final roots = categories.where((c) => c.parentId == null || !ids.contains(c.parentId)).toList();
     final hasFavorites = items.any((i) => i.isFavorite);
@@ -747,9 +812,12 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
       }),
       onAdd: session.canTakeOrders ? _addToCart : null,
       campaigns: ref.watch(campaignsProvider).value ?? const <Campaign>[],
+      hotel: hotel,
     );
 
+    final room = order == null ? _pendingRoom : order.hotelRoom;
     final panel = _OrderPanel(
+      hotelLabel: hotel ? 'Otel müşterisi${(room ?? '').isEmpty ? '' : ' · Oda $room'} · otel fiyatları' : null,
       orders: orderList,
       order: order,
       loading: orders.isLoading && !orders.hasValue,
@@ -888,6 +956,67 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
 
 enum _LineAction { quantity, price, served, cancel, complimentary, discount }
 
+/// Otel müşterisi: aç/kapa ve oda numarası.
+class _HotelDialog extends StatefulWidget {
+  const _HotelDialog({required this.hotel, this.room});
+
+  final bool hotel;
+  final String? room;
+
+  @override
+  State<_HotelDialog> createState() => _HotelDialogState();
+}
+
+class _HotelDialogState extends State<_HotelDialog> {
+  late bool _hotel = widget.hotel;
+  late final _room = TextEditingController(text: widget.room ?? '');
+
+  @override
+  void dispose() {
+    _room.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final room = _room.text.trim();
+    Navigator.of(context).pop((_hotel, room.isEmpty ? null : room));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AppSheet(
+      title: const Text('Otel müşterisi'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Otel fiyatlarını uygula'),
+            subtitle: const Text('Otel fiyatı girilmiş ürünler o fiyatla yazılır. Ödenmemiş kalemler yeniden fiyatlanır.'),
+            value: _hotel,
+            onChanged: (v) => setState(() => _hotel = v),
+          ),
+          if (_hotel) ...[
+            const SizedBox(height: AppSpacing.sm),
+            TextField(
+              controller: _room,
+              autofocus: true,
+              maxLength: 40,
+              decoration: const InputDecoration(labelText: 'Oda numarası (isteğe bağlı)'),
+              onSubmitted: (_) => _save(),
+            ),
+          ],
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Vazgeç')),
+        FilledButton(onPressed: _save, child: const Text('Kaydet')),
+      ],
+    );
+  }
+}
+
 String _tableBadge(String name) {
   final words = name.trim().split(RegExp(r'\s+'));
   final last = words.isEmpty ? '' : words.last;
@@ -1013,9 +1142,13 @@ class _MenuArea extends StatelessWidget {
     required this.onBack,
     required this.onAdd,
     this.campaigns = const [],
+    this.hotel = false,
   });
 
   final List<Campaign> campaigns;
+
+  /// Otel müşterisi: otel fiyatı olan ürünlerde o fiyat gösterilir.
+  final bool hotel;
   final List<MenuCategory> categories;
   final List<MenuItem> items;
   final String? rootId;
@@ -1027,6 +1160,19 @@ class _MenuArea extends StatelessWidget {
   final ValueChanged<MenuItem>? onAdd;
 
   Widget _productCard(MenuItem item) {
+    final hotelPrice = hotel ? item.hotelPriceKurus : null;
+    if (hotelPrice != null) {
+      return _ProductCard(
+        name: item.name,
+        imagePath: item.imagePath,
+        priceKurus: hotelPrice,
+        oldPriceKurus: hotelPrice == item.priceKurus ? null : item.priceKurus,
+        quantity: cart[item.id]?.quantity ?? 0,
+        closed: !item.available,
+        stock: item.trackStock ? item.stockQty : null,
+        onTap: onAdd == null ? null : () => onAdd!(item),
+      );
+    }
     final cp = item.available
         ? campaignPriceFor(item, campaigns, {for (final c in categories) c.id: c})
         : null;
@@ -1131,6 +1277,7 @@ class _MenuArea extends StatelessWidget {
 
 class _OrderPanel extends StatelessWidget {
   const _OrderPanel({
+    this.hotelLabel,
     required this.orders,
     required this.order,
     required this.loading,
@@ -1195,6 +1342,9 @@ class _OrderPanel extends StatelessWidget {
   final VoidCallback? onMove;
   final VoidCallback? onAccount;
   final VoidCallback onPrint;
+
+  /// Otel müşterisi bilgisi (adisyonun üstünde şerit).
+  final String? hotelLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -1309,6 +1459,24 @@ class _OrderPanel extends StatelessWidget {
                         onSelected: (_) => onSelectOrder(o.id),
                       ),
                     ),
+                ],
+              ),
+            ),
+          if (hotelLabel != null)
+            Container(
+              margin: const EdgeInsets.fromLTRB(AppSpacing.sm, AppSpacing.xs, AppSpacing.sm, 0),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 7),
+              color: AppColors.navy,
+              child: Row(
+                children: [
+                  const Icon(Icons.hotel_rounded, size: 16, color: Colors.white),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(hotelLabel!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w500)),
+                  ),
                 ],
               ),
             ),

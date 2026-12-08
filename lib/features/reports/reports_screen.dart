@@ -6,6 +6,8 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/widgets/async_view.dart';
 import '../../core/widgets/brand.dart';
+import '../../core/widgets/dialogs.dart';
+import '../../data/models.dart';
 import '../../data/settings_data.dart';
 import '../auth/session.dart';
 import 'report_data.dart';
@@ -51,6 +53,29 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   late ReportRange _range = _rangeFor(_Preset.today);
   bool _allProducts = false;
   bool _tablesByCount = false;
+
+  /// Kategori kartı: false ürün kategorisi, true masa kategorisi (bölüm).
+  bool _byArea = false;
+
+  Future<void> _reset({required bool undo}) async {
+    final confirmed = await confirmDialog(
+      context,
+      title: undo ? 'Sıfırlamayı geri al' : 'Raporları sıfırla',
+      message: undo
+          ? 'Emin misiniz? Raporlar yeniden tüm kayıtları gösterecek.'
+          : 'Emin misiniz? Raporlar şu andan itibaren sıfırdan başlar. '
+              'Satış ve ödeme kayıtları silinmez; gerekirse sıfırlama geri alınabilir.',
+      confirmLabel: undo ? 'Evet, geri al' : 'Evet, sıfırla',
+      destructive: !undo,
+    );
+    if (!confirmed || !mounted) return;
+    final ok = await runAction(
+      context,
+      () => resetReports(undo: undo),
+      success: undo ? 'Sıfırlama geri alındı' : 'Raporlar sıfırlandı',
+    );
+    if (ok) ref.invalidate(reportProvider);
+  }
 
   ReportRange _rangeFor(_Preset preset) {
     // Kapanış saatinden önceyse (ör. 01:30, kapanış 02:00) iş günü hâlâ dün.
@@ -134,6 +159,18 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               badge: name.isEmpty ? 'S' : name[0].toUpperCase(),
               onBack: () => Navigator.of(context).maybePop(),
               title: 'Raporlar',
+              trailing: session?.role == StaffRole.owner
+                  ? OutlinedButton.icon(
+                      onPressed: () => _reset(undo: false),
+                      icon: const Icon(Icons.restart_alt_rounded, size: 18),
+                      label: const Text('Sıfırla'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.red,
+                        side: const BorderSide(color: AppColors.red),
+                        shape: const RoundedRectangleBorder(),
+                      ),
+                    )
+                  : null,
             ),
             Expanded(
               child: RefreshIndicator(
@@ -157,6 +194,11 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                       builder: (data) => Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          if (data.resetAt != null)
+                            _ResetBanner(
+                              at: data.resetAt!,
+                              onUndo: session?.role == StaffRole.owner ? () => _reset(undo: true) : null,
+                            ),
                           _FinanceCard(
                             title: closing == 0
                                 ? 'Finansal Özet · $_rangeLabel'
@@ -170,7 +212,14 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                             showAll: _allProducts,
                             onToggle: () => setState(() => _allProducts = !_allProducts),
                           ),
-                          _Categories(categories: data.categories, total: data.salesTotal),
+                          _Categories(
+                            categories: data.categories,
+                            subcategories: data.subcategories,
+                            areas: data.areas,
+                            total: data.salesTotal,
+                            byArea: _byArea,
+                            onToggle: (v) => setState(() => _byArea = v),
+                          ),
                           _Hourly(hourly: data.hourly),
                           _StaffCard(staff: data.staff),
                           _TablesCard(
@@ -495,6 +544,12 @@ class _GeneralCard extends StatelessWidget {
         _Row(label: 'Alınan Ödeme Toplamı', value: formatKurus(data.paymentsTotal), color: AppColors.green),
         _Row(label: 'Ürün Satışları', value: formatKurus(data.salesTotal), color: AppColors.amber),
         _Row(label: 'Kapanan Adisyon', value: '${data.closedOrders}', color: AppColors.blue),
+        if (data.hotelOrders > 0)
+          _Row(
+            label: 'Otel Müşterisi (${data.hotelOrders} adisyon)',
+            value: formatKurus(data.hotelTotal),
+            color: AppColors.navy,
+          ),
         _Row(label: 'Satılan Ürün', value: '${data.itemsSold} adet', color: AppColors.blue),
         _Row(label: 'İkram', value: formatKurus(data.complimentaryKurus), color: AppColors.purple),
         _Row(label: 'İndirim', value: formatKurus(data.discountKurus), color: AppColors.purple),
@@ -688,43 +743,59 @@ class _Tag extends StatelessWidget {
 }
 
 class _Categories extends StatelessWidget {
-  const _Categories({required this.categories, required this.total});
+  const _Categories({
+    required this.categories,
+    required this.subcategories,
+    required this.areas,
+    required this.total,
+    required this.byArea,
+    required this.onToggle,
+  });
 
   final List<NamedAmount> categories;
+  final List<NamedAmount> subcategories;
+  final List<NamedAmount> areas;
   final int total;
+  final bool byArea;
+  final ValueChanged<bool> onToggle;
+
+  String _share(int amount) => '%${total == 0 ? 0 : (amount * 1000 / total).round() / 10}';
 
   @override
   Widget build(BuildContext context) {
+    final list = byArea ? areas : categories;
     return SectionCard(
       icon: Icons.grid_view_rounded,
-      title: 'Kategori Performansı',
+      title: 'Kategori Bazlı Satış',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (categories.isEmpty) _empty('Bu aralıkta satış yok.'),
-          for (final (i, c) in categories.indexed)
+          Row(
+            children: [
+              Expanded(child: _ModeButton(label: 'Ürün kategorisi', selected: !byArea, onTap: () => onToggle(false))),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(child: _ModeButton(label: 'Masa kategorisi', selected: byArea, onTap: () => onToggle(true))),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          if (list.isEmpty) _empty('Bu aralıkta satış yok.'),
+          for (final (i, c) in list.indexed)
             Container(
               margin: const EdgeInsets.only(bottom: AppSpacing.md),
               padding: const EdgeInsets.all(AppSpacing.lg),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.zero,
-                border: Border.all(color: AppColors.border, width: 1.5),
-              ),
+              decoration: BoxDecoration(border: Border.all(color: AppColors.border, width: 1.5)),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Row(
                     children: [
                       Container(
-                        width: 40,
-                        height: 40,
+                        width: 36,
+                        height: 36,
                         alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: _palette[i % _palette.length],
-                          borderRadius: BorderRadius.zero,
-                        ),
+                        color: _palette[i % _palette.length],
                         child: Text('${i + 1}',
-                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
                       ),
                       const SizedBox(width: AppSpacing.md),
                       Expanded(
@@ -732,40 +803,124 @@ class _Categories extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(c.name.toUpperCase(),
-                                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
                             Text(
-                              '%${total == 0 ? 0 : (c.amountKurus * 1000 / total).round() / 10} toplam cirodan',
-                              style: const TextStyle(color: AppColors.muted),
+                              byArea
+                                  ? '${c.count} adisyon · ${c.extra} ürün · ${_share(c.amountKurus)}'
+                                  : '${c.count} adet · ${_share(c.amountKurus)} toplam cirodan',
+                              style: const TextStyle(color: AppColors.muted, fontSize: 12),
                             ),
                           ],
                         ),
                       ),
                       Text(formatKurus(c.amountKurus),
-                          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
                     ],
                   ),
                   const SizedBox(height: AppSpacing.md),
                   _Bar(ratio: total == 0 ? 0 : c.amountKurus / total, color: _palette[i % _palette.length]),
+                  if (!byArea)
+                    for (final sub in subcategories.where((s) => s.extra == c.name))
+                      Padding(
+                        padding: const EdgeInsets.only(top: AppSpacing.sm, left: 48),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.subdirectory_arrow_right_rounded, size: 16, color: AppColors.muted),
+                            const SizedBox(width: 6),
+                            Expanded(child: Text(sub.name, style: const TextStyle(fontSize: 13))),
+                            Text('${sub.count} adet',
+                                style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+                            const SizedBox(width: AppSpacing.md),
+                            Text(formatKurus(sub.amountKurus),
+                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                          ],
+                        ),
+                      ),
                 ],
               ),
             ),
-          if (categories.isNotEmpty)
+          if (list.isNotEmpty)
             Container(
               padding: const EdgeInsets.all(AppSpacing.lg),
-              decoration: BoxDecoration(color: AppColors.chip, borderRadius: BorderRadius.zero),
+              color: AppColors.chip,
               child: Row(
                 children: [
-                  _Stat(label: 'Toplam Kategori', value: '${categories.length}'),
+                  _Stat(label: byArea ? 'Toplam Bölüm' : 'Toplam Kategori', value: '${list.length}'),
                   _Stat(
                     label: 'En Başarılı',
-                    value: categories.first.name.toUpperCase(),
+                    value: list.first.name.toUpperCase(),
                     color: AppColors.green,
-                    sub: total == 0 ? null : '%${(categories.first.amountKurus * 1000 / total).round() / 10}',
+                    sub: total == 0 ? null : _share(list.first.amountKurus),
                   ),
                   _Stat(label: 'Toplam Ciro', value: formatKurus(total), color: AppColors.primary),
                 ],
               ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ModeButton extends StatelessWidget {
+  const _ModeButton({required this.label, required this.selected, required this.onTap});
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? AppColors.navy : Colors.white,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          height: 40,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(border: Border.all(color: selected ? AppColors.navy : AppColors.border)),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: selected ? Colors.white : AppColors.ink,
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Raporlar sıfırlandıysa üstte bilgi şeridi (patron geri alabilir).
+class _ResetBanner extends StatelessWidget {
+  const _ResetBanner({required this.at, this.onUndo});
+
+  final DateTime at;
+  final VoidCallback? onUndo;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: AppSpacing.lg),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
+      decoration: BoxDecoration(
+        color: AppColors.amber.withValues(alpha: 0.12),
+        border: Border.all(color: AppColors.amber.withValues(alpha: 0.5)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.restart_alt_rounded, size: 18, color: AppColors.amber),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(
+              'Raporlar ${_two(at.day)}.${_two(at.month)}.${at.year} ${_two(at.hour)}:${_two(at.minute)} '
+              'tarihinde sıfırlandı; öncesi gösterilmiyor.',
+              style: const TextStyle(fontSize: 13),
+            ),
+          ),
+          if (onUndo != null) TextButton(onPressed: onUndo, child: const Text('Geri al')),
         ],
       ),
     );

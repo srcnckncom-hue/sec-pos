@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/supabase/supabase.dart';
+import 'models.dart';
 import 'scope.dart';
 import 'order_models.dart';
 
@@ -10,7 +11,7 @@ final tableOrdersProvider =
   final businessId = await currentBusinessId(ref);
   final orderRows = await supabase
       .from('order_summaries')
-      .select('id, label, note, total_kurus, paid_kurus, remaining_kurus, opened_at')
+      .select('id, label, note, total_kurus, paid_kurus, remaining_kurus, is_hotel, hotel_room, opened_at')
       .eq('business_id', businessId)
       .eq('table_id', tableId)
       .eq('status', 'open')
@@ -86,6 +87,17 @@ Future<void> setItemDiscount(String itemId, int discountKurus) async {
 
 Future<void> setItemStatus(String itemId, ItemStatus status) async {
   await supabase.rpc('set_item_status', params: {'p_item_id': itemId, 'p_status': status.value});
+}
+
+/// Adisyonu otel müşterisi yapar / geri alır (ödenmemiş kalemler yeniden fiyatlanır).
+Future<void> setOrderHotel(String orderId, bool hotel, {String? room}) async {
+  await supabase.rpc('set_order_hotel', params: {'p_order_id': orderId, 'p_hotel': hotel, 'p_room': room});
+}
+
+/// Masasız hızlı sipariş için gizli masa (yoksa sunucu oluşturur).
+Future<DiningTable> quickOrderTable() async {
+  final result = await supabase.rpc('quick_order_table');
+  return DiningTable.fromRow(Map<String, dynamic>.from(result as Map));
 }
 
 Future<void> setOrderNote(String orderId, String note) async {

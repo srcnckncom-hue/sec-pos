@@ -604,5 +604,78 @@ reset role;
   select 1/0 as test_basarisiz;
 \endif
 
+-- Otel fiyatı: B patron; Çay 25 TL (happy hour 20 TL), otel fiyatı 15 TL. Otel adisyonu 15 TL
+-- yazar; sonradan otel yapılan adisyon yeniden fiyatlanır; kapatınca geri döner.
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+update public.menu_items set hotel_price_kurus = 1500 where id = :'b_cay';
+insert into public.tables (business_id, area_id, name) values (:'biz_b', :'b_area', 'T9') returning id as b_t9 \gset
+select public.open_order(:'b_t9') as ho \gset
+select public.add_order_items(:'ho', jsonb_build_array(jsonb_build_object('menu_item_id', :'b_cay', 'quantity', 2)));
+select public.set_order_hotel(:'ho', true, '214');
+select total_kurus = 3000 and is_hotel and hotel_room = '214' as otel_ok from public.order_summaries where id = :'ho' \gset
+\if :otel_ok
+\else
+  \echo 'HATA: otel fiyatı'
+  select 1/0 as test_basarisiz;
+\endif
+select public.add_order_items(:'ho', jsonb_build_array(jsonb_build_object('menu_item_id', :'b_cay', 'quantity', 1)));
+select total_kurus = 4500 as otel_ekleme_ok from public.order_summaries where id = :'ho' \gset
+\if :otel_ekleme_ok
+\else
+  \echo 'HATA: otel adisyonuna ekleme'
+  select 1/0 as test_basarisiz;
+\endif
+select public.set_order_hotel(:'ho', false);
+select total_kurus = 6000 and not is_hotel as otel_geri_ok from public.order_summaries where id = :'ho' \gset
+\if :otel_geri_ok
+\else
+  \echo 'HATA: otel geri alma'
+  select 1/0 as test_basarisiz;
+\endif
+select public.set_order_hotel(:'ho', true, null);
+
+-- Hızlı sipariş masası: tek masa, tekrar çağrıda aynı masa.
+select public.quick_order_table() ->> 'id' as q1 \gset
+select (public.quick_order_table() ->> 'id') = :'q1' as hizli_tek \gset
+\if :hizli_tek
+\else
+  \echo 'HATA: hızlı sipariş masası'
+  select 1/0 as test_basarisiz;
+\endif
+select public.open_order(:'q1') as qo \gset
+select public.add_order_items(:'qo', jsonb_build_array(jsonb_build_object('menu_item_id', :'b_cay', 'quantity', 1)));
+
+-- Rapor: masa bölümleri ve otel toplamı; sıfırlama sonrası boş, geri alınca dolu.
+select id as nakit_b from public.payment_methods where business_id = :'biz_b' and kind = 'cash' limit 1 \gset
+select public.add_payment(:'ho', :'nakit_b', 4500);
+select public.add_payment(:'qo', :'nakit_b', 2000);
+select public.business_report(now() - interval '1 day', now() + interval '1 day') as rb \gset
+select (:'rb'::jsonb ->> 'hotel_total')::bigint = 4500
+   and jsonb_array_length(:'rb'::jsonb -> 'areas') = 2
+   as rapor_alan_ok \gset
+\if :rapor_alan_ok
+\else
+  \echo 'HATA: alan / otel raporu'
+  \echo :rb
+  select 1/0 as test_basarisiz;
+\endif
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+select public.reset_reports() is not null as sifirlandi \gset
+select (public.business_report(now() - interval '1 day', now() + interval '1 day') ->> 'sales_total')::bigint = 0 as rapor_bos \gset
+\if :rapor_bos
+\else
+  \echo 'HATA: rapor sıfırlanmadı'
+  select 1/0 as test_basarisiz;
+\endif
+select public.reset_reports(true) is null as geri_alindi \gset
+select (public.business_report(now() - interval '1 day', now() + interval '1 day') ->> 'sales_total')::bigint = 6500 as rapor_geri \gset
+\if :rapor_geri
+\else
+  \echo 'HATA: sıfırlama geri alınamadı'
+  select 1/0 as test_basarisiz;
+\endif
+reset role;
+
 select action, entity from public.audit_log order by id;
 \echo 'TÜM TESTLER GEÇTİ'
