@@ -138,35 +138,10 @@ class DesktopDashboard extends ConsumerWidget {
                               for (final c in calls.take(8))
                                 Padding(
                                   padding: const EdgeInsets.only(bottom: 8),
-                                  child: Material(
-                                    color: Colors.white.withValues(alpha: 0.14),
-                                    child: InkWell(
-                                      onTap: () => showCallsSheet(context, tableId: c.tableId),
-                                      child: Padding(
-                                        padding: const EdgeInsets.all(12),
-                                        child: Row(
-                                          children: [
-                                            Icon(callIcon(c.kind), color: Colors.white, size: 22),
-                                            const SizedBox(width: 12),
-                                            Expanded(
-                                              child: Column(
-                                                crossAxisAlignment: CrossAxisAlignment.start,
-                                                children: [
-                                                  Text(tableNames[c.tableId] ?? 'Masa',
-                                                      style: const TextStyle(
-                                                          color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
-                                                  Text(c.kind.label,
-                                                      style: TextStyle(
-                                                          color: Colors.white.withValues(alpha: 0.75), fontSize: 12)),
-                                                ],
-                                              ),
-                                            ),
-                                            Text(_hm(c.createdAt),
-                                                style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 12)),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
+                                  child: _BlinkingCall(
+                                    call: c,
+                                    tableName: tableNames[c.tableId] ?? 'Masa',
+                                    onTap: () => showCallsSheet(context, tableId: c.tableId),
                                   ),
                                 ),
                             ],
@@ -190,6 +165,77 @@ class DesktopDashboard extends ConsumerWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Bekleyen QR isteği: beyaz kart, turkuaz ile beyaz arasında yanıp söner.
+class _BlinkingCall extends StatefulWidget {
+  const _BlinkingCall({required this.call, required this.tableName, required this.onTap});
+
+  final TableCall call;
+  final String tableName;
+  final VoidCallback onTap;
+
+  @override
+  State<_BlinkingCall> createState() => _BlinkingCallState();
+}
+
+class _BlinkingCallState extends State<_BlinkingCall> with SingleTickerProviderStateMixin {
+  late final AnimationController _blink = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 700),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _blink.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.call;
+    return AnimatedBuilder(
+      animation: _blink,
+      builder: (context, _) {
+        final t = Curves.easeInOut.transform(_blink.value);
+        final bg = Color.lerp(Colors.white, DeskColors.accent, t)!;
+        final fg = Color.lerp(DeskColors.ink, Colors.white, t)!;
+        final soft = Color.lerp(DeskColors.muted, Colors.white.withValues(alpha: 0.85), t)!;
+        final iconColor = Color.lerp(DeskColors.accent, Colors.white, t)!;
+        return Material(
+          color: bg,
+          elevation: 3,
+          shadowColor: DeskColors.accentDeep.withValues(alpha: 0.5),
+          child: InkWell(
+            onTap: widget.onTap,
+            child: Container(
+              decoration: const BoxDecoration(
+                border: Border(left: BorderSide(color: DeskColors.navy, width: 4)),
+              ),
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                children: [
+                  Icon(callIcon(c.kind), color: iconColor, size: 22),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(widget.tableName,
+                            style: TextStyle(color: fg, fontSize: 13, fontWeight: FontWeight.w600)),
+                        Text(c.kind.label, style: TextStyle(color: soft, fontSize: 12)),
+                      ],
+                    ),
+                  ),
+                  Text(_hm(c.createdAt), style: TextStyle(color: soft, fontSize: 12)),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
