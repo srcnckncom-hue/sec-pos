@@ -8,8 +8,12 @@ import '../platform/desktop.dart';
 
 const _bucket = 'menu-images';
 
-String? menuImageUrl(String? path) =>
-    path == null || path.isEmpty ? null : supabase.storage.from(_bucket).getPublicUrl(path);
+/// Depo yolu ya da (toplu yüklemede verilen) http(s) adresi.
+String? menuImageUrl(String? path) => path == null || path.isEmpty
+    ? null
+    : path.startsWith(RegExp(r'https?://', caseSensitive: false))
+        ? path
+        : supabase.storage.from(_bucket).getPublicUrl(path);
 
 /// Galeriden (ya da kameradan) fotoğraf seçip küçültür ve yükler.
 /// Dönen değer depo yolu; vazgeçilirse null.
@@ -47,7 +51,7 @@ Future<String?> pickAndUploadMenuImage({
 }
 
 Future<void> deleteMenuImage(String? path) async {
-  if (path == null || path.isEmpty) return;
+  if (path == null || path.isEmpty || path.startsWith('http')) return;
   try {
     await supabase.storage.from(_bucket).remove([path]);
   } catch (_) {

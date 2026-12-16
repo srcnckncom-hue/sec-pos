@@ -5,6 +5,7 @@ import '../../core/theme/app_spacing.dart';
 import '../../core/widgets/async_view.dart';
 import '../desktop/desktop_root.dart';
 import '../home/home_screen.dart';
+import '../settings/subscription_screen.dart';
 import 'login_screen.dart';
 import 'session.dart';
 
@@ -38,11 +39,14 @@ class AuthGate extends ConsumerWidget {
   }
 }
 
-class _NoStaffAccess extends StatelessWidget {
+class _NoStaffAccess extends ConsumerWidget {
   const _NoStaffAccess();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Abonelik süresi dolduysa nedeni ve bitiş tarihi gösterilir.
+    final sub = ref.watch(mySubscriptionProvider).value;
+    if (sub != null && sub.expired) return SubscriptionExpiredView(info: sub);
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.xl),

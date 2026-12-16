@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>SEC ADİSYON · Yönetim</title>
+<!--SECPOS_CONFIG-->
+<style>
+  @font-face { font-family: Poppins; font-weight: 400; src: url(fonts/poppins-regular.woff) format('woff'); font-display: swap; }
+  @font-face { font-family: Poppins; font-weight: 500; src: url(fonts/poppins-medium.woff) format('woff'); font-display: swap; }
+  @font-face { font-family: Poppins; font-weight: 600; src: url(fonts/poppins-medium.woff) format('woff'); font-display: swap; }
+  @font-face { font-family: Poppins; font-weight: 700; src: url(fonts/poppins-bold.woff) format('woff'); font-display: swap; }
+  :root {
+    --navy: #10284A; --navy-deep: #0A1B33; --teal: #0E9F9A; --teal-deep: #0B7F7B; --accent: #23C2B5;
+    --ink: #1F2937; --muted: #6B7280; --border: #E3E7ED; --bg: #F4F6F9; --red: #EF4444; --amber: #E08A2E; --green: #16A34A;
+  }
+  * { box-sizing: border-box; border-radius: 0 !important; }
+  html, body { margin: 0; height: 100%; }
+  body { font-family: Poppins, system-ui, sans-serif; font-size: 13px; color: var(--ink); background: var(--bg); }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  .hidden { display: none !important; }
+
+  /* giriş */
+  #login { min-height: 100%; display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, #0A1B33, #10284A 45%, #134A6B 75%, #0E7C7B); }
+  .login-box { width: 380px; max-width: 92vw; background: #fff; padding: 34px 32px; box-shadow: 0 24px 60px rgba(0,0,0,.35); }
+  .brand { font-weight: 700; font-size: 20px; letter-spacing: 1px; color: var(--navy); }
+  .brand span { color: var(--teal); }
+  .login-box p.sub { color: var(--muted); margin: 4px 0 22px; }
+  label { display: block; font-size: 12px; font-weight: 500; color: var(--muted); margin: 12px 0 5px; }
+  input, select, textarea { width: 100%; height: 40px; padding: 0 12px; border: 1px solid var(--border); background: #fff; outline: none; }
+  textarea { height: 70px; padding: 8px 12px; resize: vertical; }
+  input:focus, select:focus, textarea:focus { border-color: var(--teal); }
+  .btn { height: 40px; padding: 0 18px; border: 0; background: var(--teal); color: #fff; font-weight: 500; }
+  .btn:hover { background: var(--teal-deep); }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .btn.ghost { background: #fff; color: var(--navy); border: 1px solid var(--border); }
+  .btn.ghost:hover { border-color: var(--navy); }
+  .btn.navy { background: var(--navy); }
+  .btn.red { background: #fff; color: var(--red); border: 1px solid var(--red); }
+  .btn.small { height: 32px; padding: 0 12px; font-size: 12px; }
+  .btn.block { width: 100%; margin-top: 22px; }
+  .err { color: var(--red); font-size: 12px; min-height: 18px; margin-top: 10px; }
+
+  /* uygulama */
+  #app { min-height: 100%; display: flex; flex-direction: column; }
+  header { height: 58px; display: flex; align-items: center; gap: 24px; padding: 0 24px;
+    background: linear-gradient(90deg, #0A1B33, #10284A 50%, #134A6B); color: #fff; }
+  header .brand { color: #fff; font-size: 16px; }
+  header .brand span { color: var(--accent); }
+  nav { display: flex; height: 100%; }
+  nav button { background: none; border: 0; color: rgba(255,255,255,.7); padding: 0 16px; height: 100%; font-weight: 500; border-bottom: 3px solid transparent; }
+  nav button.on { color: #fff; border-bottom-color: var(--accent); }
+  header .right { margin-left: auto; display: flex; align-items: center; gap: 14px; color: rgba(255,255,255,.8); font-size: 12px; }
+  header .right button { background: none; border: 1px solid rgba(255,255,255,.3); color: #fff; height: 30px; padding: 0 12px; font-size: 12px; }
+  main { flex: 1; padding: 24px; max-width: 1280px; width: 100%; margin: 0 auto; }
+  h2 { font-size: 15px; font-weight: 600; margin: 0 0 14px; color: var(--navy); }
+  .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .grow { flex: 1; }
+
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 22px; }
+  .stat { background: #fff; padding: 16px 18px; border-top: 3px solid var(--teal); box-shadow: 0 2px 10px rgba(16,40,74,.06); }
+  .stat b { display: block; font-size: 22px; font-weight: 600; color: var(--navy); margin-top: 4px; }
+  .stat small { color: var(--muted); font-size: 12px; }
+  .stat.warn { border-top-color: var(--amber); } .stat.bad { border-top-color: var(--red); } .stat.navy { border-top-color: var(--navy); }
+
+  .card { background: #fff; box-shadow: 0 2px 10px rgba(16,40,74,.06); margin-bottom: 22px; }
+  .card .head { padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .card .head h2 { margin: 0; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 11px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; padding: 10px 14px; border-bottom: 1px solid var(--border); background: #FAFBFC; }
+  td { padding: 11px 14px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  tr:last-child td { border-bottom: 0; }
+  tr.click { cursor: pointer; } tr.click:hover td { background: #F7FAFB; }
+  td .name { font-weight: 500; } td .code { color: var(--muted); font-size: 12px; }
+  .num { text-align: right; white-space: nowrap; }
+  .empty { padding: 30px; text-align: center; color: var(--muted); }
+
+  .badge { display: inline-block; padding: 3px 8px; font-size: 11px; font-weight: 500; white-space: nowrap; }
+  .b-ok { background: #E6F6F5; color: var(--teal-deep); }
+  .b-warn { background: #FDF1E3; color: #B4641C; }
+  .b-bad { background: #FDECEC; color: #C02626; }
+  .b-none { background: #EEF1F5; color: var(--muted); }
+  .b-navy { background: var(--navy); color: #fff; }
+
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { height: 32px; padding: 0 12px; border: 1px solid var(--border); background: #fff; font-size: 12px; }
+  .chip.on { background: var(--navy); border-color: var(--navy); color: #fff; }
+
+  .plans { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .plan { border: 1.5px solid var(--border); background: #fff; padding: 12px; text-align: left; }
+  .plan b { display: block; font-size: 13px; font-weight: 600; }
+  .plan span { color: var(--muted); font-size: 12px; }
+  .plan.on { border-color: var(--teal); background: #F0FAF9; }
+  .plan-edit { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; padding: 18px; }
+  .plan-edit .box { border: 1px solid var(--border); padding: 16px; }
+  .plan-edit .box b { font-size: 14px; color: var(--navy); }
+
+  /* pencere */
+  .overlay { position: fixed; inset: 0; background: rgba(10,27,51,.55); display: flex; align-items: center; justify-content: center; z-index: 10; padding: 20px; }
+  .modal { background: #fff; width: 620px; max-width: 100%; max-height: 92vh; overflow: auto; box-shadow: 0 24px 60px rgba(0,0,0,.35); }
+  .modal.wide { width: 860px; }
+  .modal .mh { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; }
+  .modal .mh h3 { margin: 0; font-size: 15px; font-weight: 600; color: var(--navy); flex: 1; }
+  .modal .mh button { background: none; border: 0; font-size: 20px; color: var(--muted); }
+  .modal .mb { padding: 18px 20px; }
+  .modal .mf { padding: 14px 20px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 10px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+  .info { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+  .info div { background: var(--bg); padding: 10px 12px; }
+  .info small { color: var(--muted); font-size: 11px; display: block; }
+  .info b { font-weight: 500; }
+  .preview { margin-top: 14px; padding: 10px 12px; background: #F0FAF9; border-left: 3px solid var(--teal); }
+  .section { margin-top: 20px; font-weight: 600; color: var(--navy); font-size: 13px; margin-bottom: 8px; }
+
+  #toast { position: fixed; right: 20px; bottom: 20px; width: 240px; min-height: 90px; background: #fff; border-top: 4px solid var(--teal);
+    box-shadow: 0 12px 30px rgba(0,0,0,.25); padding: 12px 14px; z-index: 20; font-size: 13px; }
+  #toast.bad { border-top-color: var(--amber); }
+  #toast small { display: block; font-size: 11px; letter-spacing: 1.5px; font-weight: 600; color: var(--teal); margin-bottom: 6px; }
+  #toast.bad small { color: var(--amber); }
+
+  @media (max-width: 760px) {
+    header { gap: 10px; padding: 0 12px; overflow-x: auto; }
+    main { padding: 14px; }
+    .plans { grid-template-columns: 1fr 1fr; }
+    .info, .grid2 { grid-template-columns: 1fr; }
+    .hide-m { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div id="login" class="hidden">
+  <form class="login-box" id="loginForm" autocomplete="on">
+    <div class="brand">SEC <span>ADİSYON</span></div>
+    <p class="sub">Yönetim paneli · abonelikler</p>
+    <label for="lCode">İşletme kodu</label>
+    <input id="lCode" autocomplete="organization" required>
+    <label for="lUser">Kullanıcı adı</label>
+    <input id="lUser" autocomplete="username" required>
+    <label for="lPass">Şifre</label>
+    <input id="lPass" type="password" autocomplete="current-password" required>
+    <button class="btn block" id="lBtn" type="submit">Giriş yap</button>
+    <div class="err" id="lErr"></div>
+  </form>
+</div>
+
+<div id="app" class="hidden">
+  <header>
+    <div class="brand">SEC <span>ADİSYON</span></div>
+    <nav id="nav">
+      <button data-tab="dash" class="on">Pano</button>
+      <button data-tab="biz">İşletmeler</button>
+      <button data-tab="pay">Ödemeler</button>
+      <button data-tab="plans">Paketler</button>
+    </nav>
+    <div class="right"><span id="who"></span><button id="logout">Çıkış</button></div>
+  </header>
+  <main id="main"></main>
+</div>
+
+<div id="modalRoot"></div>
+<div id="toast" class="hidden"><small></small><div></div></div>
+
+<script>
+(function () {
+  'use strict';
+  var cfg = window.SECPOS_CONFIG || {};
+  var SKEY = 'secadisyon_admin_session';
+  var session = null;
+  var state = { tab: 'dash', businesses: [], payments: [], plans: [], filter: 'all', search: '' };
+  var METHODS = { havale: 'Havale / EFT', nakit: 'Nakit', kart: 'Kart', diger: 'Diğer' };
+
+  // ------------------------------------------------------------ yardımcılar
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  var money = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' });
+  function tl(k) { return money.format((k || 0) / 100); }
+  function date(d) { return d ? new Date(d).toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—'; }
+  function dateTime(d) { return d ? new Date(d).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'; }
+  function isoDay(d) { var x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 10); }
+  // "1.500", "1500,50", "₺1.500" → kuruş
+  function parseKurus(v) {
+    var t = String(v || '').replace(/[₺TL\s]/g, '');
+    if (!t) return null;
+    if (t.indexOf(',') >= 0) t = t.replace(/\./g, '').replace(',', '.');
+    else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
+    if (!/^\d+(\.\d{1,2})?$/.test(t)) return null;
+    return Math.round(parseFloat(t) * 100);
+  }
+  function kurusInput(k) { var l = Math.floor(k / 100), r = k % 100; return r ? l + ',' + String(r).padStart(2, '0') : String(l); }
+  function addMonths(d, m) { var x = new Date(d); x.setMonth(x.getMonth() + m); return x; }
+  function planName(code) { var p = state.plans.find(function (x) { return x.code === code; }); return p ? p.name : '—'; }
+
+  var toastTimer;
+  function toast(msg, bad) {
+    var t = $('toast');
+    t.className = bad ? 'bad' : '';
+    t.querySelector('small').textContent = bad ? 'UYARI' : 'BİLGİ';
+    t.querySelector('div').textContent = msg;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.className = 'hidden'; }, 4000);
+  }
+
+  // ------------------------------------------------------------- sunucu
+  function saveSession(s) {
+    session = s;
+    try { if (s) sessionStorage.setItem(SKEY, JSON.stringify(s)); else sessionStorage.removeItem(SKEY); } catch (e) { /* gizli mod */ }
+  }
+  function authRequest(body, grant) {
+    return fetch(cfg.supabaseUrl + '/auth/v1/token?grant_type=' + grant, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: cfg.supabaseKey },
+      body: JSON.stringify(body)
+    }).then(function (r) {
+      return r.json().then(function (j) {
+        if (!r.ok) throw new Error(j.error_description || j.msg || 'Giriş yapılamadı');
+        saveSession({ access: j.access_token, refresh: j.refresh_token, expires: Date.now() + (j.expires_in - 60) * 1000, who: session && session.who });
+        return j;
+      });
+    });
+  }
+  function ensureToken() {
+    if (!session) return Promise.reject(new Error('Oturum yok'));
+    if (Date.now() < session.expires) return Promise.resolve();
+    return authRequest({ refresh_token: session.refresh }, 'refresh_token');
+  }
+  function errText(j, fallback) {
+    var m = (j && (j.message || j.error || j.msg)) || fallback;
+    if (/JWT|expired/i.test(m)) return 'Oturum süresi doldu, yeniden giriş yapın';
+    return m;
+  }
+  function rpc(name, params) {
+    return ensureToken().then(function () {
+      return fetch(cfg.supabaseUrl + '/rest/v1/rpc/' + name, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: cfg.supabaseKey, Authorization: 'Bearer ' + session.access },
+        body: JSON.stringify(params || {})
+      });
+    }).then(function (r) {
+      return r.text().then(function (t) {
+        var j = t ? JSON.parse(t) : null;
+        if (!r.ok) throw new Error(errText(j, 'İşlem yapılamadı'));
+        return j;
+      });
+    });
+  }
+  function adminFn(body) {
+    return ensureToken().then(function () {
+      return fetch(cfg.supabaseUrl + '/functions/v1/platform-admin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: cfg.supabaseKey, Authorization: 'Bearer ' + session.access },
+        body: JSON.stringify(body)
+      });
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok) throw new Error(errText(j, 'İşlem yapılamadı'));
+        return j;
+      });
+    });
+  }
+  function plansQuery() {
+    return ensureToken().then(function () {
+      return fetch(cfg.supabaseUrl + '/rest/v1/subscription_plans?select=*&order=sort_order', {
+        headers: { apikey: cfg.supabaseKey, Authorization: 'Bearer ' + session.access }
+      });
+    }).then(function (r) { return r.json(); });
+  }
+
+  function loadAll() {
+    return Promise.all([rpc('admin_business_list'), rpc('admin_payments', { p_limit: 1000 }), plansQuery()])
+      .then(function (res) {
+        state.businesses = res[0] || [];
+        state.payments = res[1] || [];
+        state.plans = Array.isArray(res[2]) ? res[2] : [];
+        render();
+      })
+      .catch(function (e) { toast(e.message, true); if (/Oturum/.test(e.message)) logout(); });
+  }
+
+  // ------------------------------------------------------------- giriş
+  function showLogin() {
+    $('app').classList.add('hidden');
+    $('login').classList.remove('hidden');
+    try {
+      $('lCode').value = localStorage.getItem('secadisyon_admin_code') || '';
+      $('lUser').value = localStorage.getItem('secadisyon_admin_user') || '';
+    } catch (e) { /* yok */ }
+  }
+  function showApp() {
+    $('login').classList.add('hidden');
+    $('app').classList.remove('hidden');
+    $('who').textContent = session.who || '';
+    loadAll();
+  }
+  function logout() { saveSession(null); showLogin(); }
+
+  $('loginForm').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var code = $('lCode').value.trim().toLowerCase(), user = $('lUser').value.trim().toLowerCase(), pass = $('lPass').value;
+    $('lErr').textContent = '';
+    $('lBtn').disabled = true;
+    authRequest({ email: user + '@' + code + '.secpos.app', password: pass }, 'password')
+      .then(function () { return rpc('is_platform_admin'); })
+      .then(function (ok) {
+        if (!ok) { saveSession(null); throw new Error('Bu hesap yönetim paneline giremez'); }
+        session.who = user + ' · ' + code;
+        saveSession(session);
+        try { localStorage.setItem('secadisyon_admin_code', code); localStorage.setItem('secadisyon_admin_user', user); } catch (e) { /* yok */ }
+        $('lPass').value = '';
+        showApp();
+      })
+      .catch(function (e) {
+        $('lErr').textContent = /Invalid login/i.test(e.message) ? 'İşletme kodu, kullanıcı adı ya da şifre hatalı' : e.message;
+      })
+      .then(function () { $('lBtn').disabled = false; });
+  });
+  $('logout').addEventListener('click', logout);
+  $('nav').addEventListener('click', function (ev) {
+    var b = ev.target.closest('button[data-tab]');
+    if (!b) return;
+    state.tab = b.dataset.tab;
+    Array.prototype.forEach.call($('nav').children, function (x) { x.classList.toggle('on', x === b); });
+    render();
+  });
+
+  // ------------------------------------------------------------- durum
+  function subBadge(b) {
+    if (b.status === 'suspended') return '<span class="badge b-bad">Askıda</span>';
+    if (!b.paid_until) return '<span class="badge b-none">Süresiz</span>';
+    var d = b.days_left;
+    if (d < -3) return '<span class="badge b-bad">Süresi doldu</span>';
+    if (d < 0) return '<span class="badge b-bad">Ek süre (' + (3 + d) + ' gün)</span>';
+    if (d <= 7) return '<span class="badge b-warn">' + d + ' gün kaldı</span>';
+    return '<span class="badge b-ok">' + d + ' gün</span>';
+  }
+  function kind(b) {
+    if (b.status === 'suspended') return 'suspended';
+    if (!b.paid_until) return 'unlimited';
+    if (b.days_left < 0) return 'expired';
+    if (b.days_left <= 7) return 'soon';
+    return 'active';
+  }
+
+  // ------------------------------------------------------------- sayfalar
+  function render() {
+    var m = $('main');
+    if (state.tab === 'dash') m.innerHTML = renderDash();
+    else if (state.tab === 'biz') m.innerHTML = renderBiz();
+    else if (state.tab === 'pay') m.innerHTML = renderPayments();
+    else m.innerHTML = renderPlans();
+  }
+
+  function bizRows(list, compact) {
+    if (!list.length) return '<div class="empty">Kayıt yok</div>';
+    return '<table><thead><tr><th>İşletme</th><th>Paket</th><th>Bitiş</th><th>Durum</th>' +
+      (compact ? '' : '<th class="hide-m">Patron</th><th class="num hide-m">Toplam ödeme</th>') + '<th></th></tr></thead><tbody>' +
+      list.map(function (b) {
+        return '<tr class="click" data-biz="' + b.id + '"><td><div class="name">' + esc(b.name) + '</div><div class="code">' + esc(b.code) + '</div></td>' +
+          '<td>' + esc(planName(b.plan_code)) + '</td><td>' + date(b.paid_until) + '</td><td>' + subBadge(b) + '</td>' +
+          (compact ? '' : '<td class="hide-m">' + esc((b.owners || []).map(function (o) { return o.full_name + ' (@' + o.username + ')'; }).join(', ') || '—') + '</td>' +
+            '<td class="num hide-m">' + tl(b.total_paid_kurus) + '</td>') +
+          '<td class="num"><button class="btn small" data-pay="' + b.id + '">Ödeme al</button></td></tr>';
+      }).join('') + '</tbody></table>';
+  }
+
+  function renderDash() {
+    var bs = state.businesses;
+    var count = function (k) { return bs.filter(function (b) { return kind(b) === k; }).length; };
+    var now = new Date(), monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    var month = state.payments.filter(function (p) { return new Date(p.created_at) >= monthStart; })
+      .reduce(function (s, p) { return s + p.amount_kurus; }, 0);
+    var total = state.payments.reduce(function (s, p) { return s + p.amount_kurus; }, 0);
+    var upcoming = bs.filter(function (b) { var k = kind(b); return k === 'soon' || k === 'expired'; })
+      .sort(function (a, b) { return a.days_left - b.days_left; });
+    return '<div class="stats">' +
+      '<div class="stat navy"><small>Toplam işletme</small><b>' + bs.length + '</b></div>' +
+      '<div class="stat"><small>Aboneliği devam eden</small><b>' + count('active') + '</b></div>' +
+      '<div class="stat warn"><small>7 gün içinde bitecek</small><b>' + count('soon') + '</b></div>' +
+      '<div class="stat bad"><small>Süresi dolan</small><b>' + count('expired') + '</b></div>' +
+      '<div class="stat"><small>Bu ay tahsilat</small><b>' + tl(month) + '</b></div>' +
+      '<div class="stat navy"><small>Toplam tahsilat</small><b>' + tl(total) + '</b></div>' +
+      '</div>' +
+      '<div class="card"><div class="head"><h2>Yenilemesi yaklaşan / süresi dolan</h2></div>' + bizRows(upcoming, true) + '</div>' +
+      '<div class="card"><div class="head"><h2>Son ödemeler</h2></div>' + paymentRows(state.payments.slice(0, 8), false) + '</div>';
+  }
+
+  function renderBiz() {
+    var q = state.search.toLocaleLowerCase('tr-TR');
+    var list = state.businesses.filter(function (b) {
+      if (state.filter !== 'all' && kind(b) !== state.filter) return false;
+      return !q || (b.name + ' ' + b.code).toLocaleLowerCase('tr-TR').indexOf(q) >= 0;
+    });
+    var f = function (k, l) { return '<button class="chip' + (state.filter === k ? ' on' : '') + '" data-filter="' + k + '">' + l + '</button>'; };
+    return '<div class="card"><div class="head"><h2>İşletmeler (' + list.length + ')</h2>' +
+      '<div class="chips">' + f('all', 'Tümü') + f('active', 'Devam eden') + f('soon', 'Yaklaşan') + f('expired', 'Süresi dolan') +
+      f('unlimited', 'Süresiz') + f('suspended', 'Askıda') + '</div>' +
+      '<div class="grow"></div><input id="bizSearch" placeholder="Ara: ad ya da kod" style="width:220px" value="' + esc(state.search) + '">' +
+      '<button class="btn navy" id="newBiz">+ Yeni işletme</button></div>' + bizRows(list, false) + '</div>';
+  }
+
+  function paymentRows(list, withDelete) {
+    if (!list.length) return '<div class="empty">Ödeme kaydı yok</div>';
+    return '<table><thead><tr><th>Tarih</th><th>İşletme</th><th>Paket</th><th class="hide-m">Dönem</th><th class="hide-m">Yöntem</th><th class="num">Tutar</th>' +
+      (withDelete ? '<th></th>' : '') + '</tr></thead><tbody>' +
+      list.map(function (p) {
+        return '<tr><td>' + dateTime(p.created_at) + '</td><td>' + esc(p.business_name || '') + (p.note ? '<div class="code">' + esc(p.note) + '</div>' : '') + '</td>' +
+          '<td>' + esc(planName(p.plan_code)) + '</td><td class="hide-m">' + date(p.period_start) + ' – ' + date(p.period_end) + '</td>' +
+          '<td class="hide-m">' + esc(METHODS[p.method] || p.method) + '</td><td class="num">' + tl(p.amount_kurus) + '</td>' +
+          (withDelete ? '<td class="num"><button class="btn small red" data-delpay="' + p.id + '">Sil</button></td>' : '') + '</tr>';
+      }).join('') + '</tbody></table>';
+  }
+
+  function renderPayments() {
+    var total = state.payments.reduce(function (s, p) { return s + p.amount_kurus; }, 0);
+    return '<div class="card"><div class="head"><h2>Abonelik ödemeleri (' + state.payments.length + ') · ' + tl(total) + '</h2>' +
+      '<div class="grow"></div><button class="btn ghost small" id="csv">Excel için indir (CSV)</button></div>' +
+      paymentRows(state.payments, true) + '</div>';
+  }
+
+  function renderPlans() {
+    return '<div class="card"><div class="head"><h2>Paketler ve fiyatlar</h2></div><div class="plan-edit">' +
+      state.plans.map(function (p) {
+        return '<div class="box"><b>' + esc(p.name) + '</b><div class="code">' + p.months + ' ay</div>' +
+          '<label>Fiyat (₺)</label><input data-price="' + p.code + '" value="' + kurusInput(p.price_kurus) + '">' +
+          '<label><input type="checkbox" data-active="' + p.code + '"' + (p.active ? ' checked' : '') + ' style="width:auto;height:auto;margin-right:6px">Satışta</label>' +
+          '<button class="btn small" style="margin-top:12px" data-saveplan="' + p.code + '">Kaydet</button></div>';
+      }).join('') + '</div></div>';
+  }
+
+  // ------------------------------------------------------------- pencereler
+  function modal(title, body, footer, wide) {
+    var root = $('modalRoot');
+    root.innerHTML = '<div class="overlay"><div class="modal' + (wide ? ' wide' : '') + '"><div class="mh"><h3>' + esc(title) +
+      '</h3><button data-close>×</button></div><div class="mb">' + body + '</div>' + (footer ? '<div class="mf">' + footer + '</div>' : '') + '</div></div>';
+    return root.firstChild;
+  }
+  function closeModal() { $('modalRoot').innerHTML = ''; }
+  function biz(id) { return state.businesses.find(function (b) { return b.id === id; }); }
+
+  function openPay(id) {
+    var b = biz(id);
+    var active = state.plans.filter(function (p) { return p.active; });
+    var sel = active.find(function (p) { return p.code === b.plan_code; }) || active[0];
+    if (!sel) { toast('Satışta paket yok (Paketler sekmesi)', true); return; }
+    var startBase = b.paid_until && new Date(b.paid_until) > new Date() ? new Date(b.paid_until) : new Date();
+    var el = modal('Ödeme al · ' + b.name,
+      '<div class="info"><div><small>Şu anki paket</small><b>' + esc(planName(b.plan_code)) + '</b></div>' +
+      '<div><small>Bitiş</small><b>' + date(b.paid_until) + '</b></div><div><small>Durum</small>' + subBadge(b) + '</div></div>' +
+      '<label>Paket</label><div class="plans">' + active.map(function (p) {
+        return '<button type="button" class="plan' + (p === sel ? ' on' : '') + '" data-plan="' + p.code + '"><b>' + esc(p.name) + '</b><span>' + tl(p.price_kurus) + '</span></button>';
+      }).join('') + '</div>' +
+      '<div class="grid2"><div><label>Tutar (₺)</label><input id="pAmount" value="' + kurusInput(sel.price_kurus) + '"></div>' +
+      '<div><label>Ödeme yöntemi</label><select id="pMethod">' + Object.keys(METHODS).map(function (k) { return '<option value="' + k + '">' + METHODS[k] + '</option>'; }).join('') + '</select></div>' +
+      '<div><label>Başlangıç</label><input id="pStart" type="date" value="' + isoDay(startBase) + '"></div>' +
+      '<div><label>Not (isteğe bağlı)</label><input id="pNote" placeholder="Dekont no, açıklama"></div></div>' +
+      '<div class="preview" id="pPreview"></div>',
+      '<button class="btn ghost" data-close>Vazgeç</button><button class="btn" id="pSave">Ödemeyi kaydet</button>');
+    function preview() {
+      var start = new Date($('pStart').value + 'T00:00:00');
+      if (isNaN(start)) start = startBase;
+      var end = addMonths(start, sel.months);
+      $('pPreview').innerHTML = 'Yeni bitiş tarihi: <b>' + date(end) + '</b> (' + esc(sel.name) + ')';
+    }
+    el.addEventListener('click', function (ev) {
+      var p = ev.target.closest('[data-plan]');
+      if (!p) return;
+      sel = active.find(function (x) { return x.code === p.dataset.plan; });
+      el.querySelectorAll('[data-plan]').forEach(function (x) { x.classList.toggle('on', x === p); });
+      $('pAmount').value = kurusInput(sel.price_kurus);
+      preview();
+    });
+    $('pStart').addEventListener('change', preview);
+    preview();
+    $('pSave').addEventListener('click', function () {
+      var amount = parseKurus($('pAmount').value);
+      if (amount == null) { toast('Tutarı yazın (ör. 1500 ya da 1.500,50)', true); return; }
+      var startVal = $('pStart').value;
+      var autoStart = startVal === isoDay(startBase);
+      this.disabled = true;
+      rpc('admin_add_subscription', {
+        p_business_id: b.id, p_plan_code: sel.code, p_amount_kurus: amount, p_method: $('pMethod').value,
+        p_note: $('pNote').value, p_start: autoStart ? null : new Date(startVal + 'T00:00:00').toISOString()
+      }).then(function (until) {
+        closeModal();
+        toast(b.name + ': ödeme kaydedildi. Yeni bitiş ' + date(until));
+        loadAll();
+      }).catch(function (e) { toast(e.message, true); $('pSave').disabled = false; });
+    });
+  }
+
+  function openDetail(id) {
+    var b = biz(id);
+    var pays = state.payments.filter(function (p) { return p.business_id === id; });
+    var el = modal(b.name,
+      '<div class="info"><div><small>İşletme kodu</small><b>' + esc(b.code) + '</b></div>' +
+      '<div><small>Paket</small><b>' + esc(planName(b.plan_code)) + '</b></div>' +
+      '<div><small>Durum</small>' + subBadge(b) + '</div>' +
+      '<div><small>Bitiş</small><b>' + date(b.paid_until) + '</b></div>' +
+      '<div><small>Kayıt</small><b>' + date(b.created_at) + '</b></div>' +
+      '<div><small>Personel</small><b>' + b.staff_count + '</b></div></div>' +
+      (b.note ? '<div class="preview">' + esc(b.note) + '</div>' : '') +
+      '<div class="section">Bitiş tarihini elle ayarla</div>' +
+      '<div class="row"><input id="dUntil" type="date" style="width:180px" value="' + (b.paid_until ? isoDay(b.paid_until) : '') + '">' +
+      '<input id="dNote" class="grow" placeholder="Not (ör. 14 gün deneme, hediye 1 hafta)">' +
+      '<button class="btn small navy" id="dSetUntil">Kaydet</button><button class="btn small ghost" id="dUnlimited">Süresiz yap</button></div>' +
+      '<div class="section">Patron şifresi</div><div class="row">' +
+      ((b.owners || []).length ? '<select id="dOwner" style="width:220px">' + b.owners.map(function (o) { return '<option value="' + esc(o.username) + '">' + esc(o.full_name) + ' (@' + esc(o.username) + ')</option>'; }).join('') + '</select>' +
+        '<input id="dPass" type="password" class="grow" placeholder="Yeni şifre (en az 8)"><button class="btn small navy" id="dSetPass">Değiştir</button>' : '<span class="code">Patron yok</span>') + '</div>' +
+      '<div class="section">Ödeme geçmişi</div>' + paymentRows(pays, true),
+      (b.status === 'suspended'
+        ? '<button class="btn ghost" id="dActivate">Askıdan çıkar</button>'
+        : '<button class="btn red" id="dSuspend">Askıya al</button>') +
+      '<div class="grow"></div><button class="btn ghost" data-close>Kapat</button><button class="btn" id="dPay">Ödeme al</button>', true);
+
+    $('dPay').addEventListener('click', function () { openPay(id); });
+    $('dSetUntil').addEventListener('click', function () {
+      var v = $('dUntil').value;
+      if (!v) { toast('Tarih seçin', true); return; }
+      rpc('admin_set_paid_until', { p_business_id: id, p_paid_until: new Date(v + 'T23:59:00').toISOString(), p_note: $('dNote').value })
+        .then(function () { toast('Bitiş tarihi kaydedildi'); return loadAll(); }).then(function () { openDetail(id); })
+        .catch(function (e) { toast(e.message, true); });
+    });
+    $('dUnlimited').addEventListener('click', function () {
+      if (!confirm(b.name + ' süresiz yapılsın mı? (Süre dolunca kapanmaz)')) return;
+      rpc('admin_set_paid_until', { p_business_id: id, p_paid_until: null, p_note: $('dNote').value })
+        .then(function () { toast('Süresiz yapıldı'); return loadAll(); }).then(function () { openDetail(id); })
+        .catch(function (e) { toast(e.message, true); });
+    });
+    var sp = $('dSetPass');
+    if (sp) sp.addEventListener('click', function () {
+      var pw = $('dPass').value;
+      if (pw.length < 8) { toast('Şifre en az 8 karakter olmalı', true); return; }
+      adminFn({ action: 'reset_password', business_id: id, username: $('dOwner').value, password: pw })
+        .then(function () { $('dPass').value = ''; toast('Şifre değiştirildi'); })
+        .catch(function (e) { toast(e.message, true); });
+    });
+    var st = $('dSuspend') || $('dActivate');
+    st.addEventListener('click', function () {
+      var suspend = st.id === 'dSuspend';
+      if (suspend && !confirm(b.name + ' askıya alınsın mı? Personeli giriş yapamaz, veri silinmez.')) return;
+      rpc('admin_set_status', { p_business_id: id, p_status: suspend ? 'suspended' : 'active' })
+        .then(function () { toast(suspend ? 'Askıya alındı' : 'Askıdan çıkarıldı'); return loadAll(); }).then(function () { openDetail(id); })
+        .catch(function (e) { toast(e.message, true); });
+    });
+    return el;
+  }
+
+  function openNewBiz() {
+    modal('Yeni işletme',
+      '<div class="grid2"><div><label>İşletme adı</label><input id="nName" placeholder="Liman Cafe"></div>' +
+      '<div><label>İşletme kodu (giriş için)</label><input id="nCode" placeholder="liman-cafe"></div>' +
+      '<div><label>Patron adı soyadı</label><input id="nFull"></div>' +
+      '<div><label>Patron kullanıcı adı</label><input id="nUser" placeholder="ahmet"></div>' +
+      '<div><label>Şifre (en az 8)</label><input id="nPass" type="password"></div>' +
+      '<div><label>Deneme süresi (gün, 0: süresiz)</label><input id="nTrial" type="number" min="0" value="14"></div></div>',
+      '<button class="btn ghost" data-close>Vazgeç</button><button class="btn" id="nSave">Oluştur</button>');
+    $('nName').addEventListener('input', function () {
+      var c = this.value.toLocaleLowerCase('tr-TR').replace(/ç/g, 'c').replace(/ğ/g, 'g').replace(/ı/g, 'i').replace(/ö/g, 'o')
+        .replace(/ş/g, 's').replace(/ü/g, 'u').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30);
+      $('nCode').value = c;
+    });
+    $('nSave').addEventListener('click', function () {
+      var code = $('nCode').value.trim().toLowerCase(), trial = parseInt($('nTrial').value, 10) || 0, name = $('nName').value.trim();
+      var btn = this;
+      btn.disabled = true;
+      adminFn({ action: 'create', business_name: name, business_code: code, full_name: $('nFull').value.trim(),
+                username: $('nUser').value.trim().toLowerCase(), password: $('nPass').value })
+        .then(function () { return rpc('admin_business_list'); })
+        .then(function (list) {
+          var created = (list || []).find(function (x) { return x.code === code; });
+          if (created && trial > 0) {
+            var until = new Date(); until.setDate(until.getDate() + trial);
+            return rpc('admin_set_paid_until', { p_business_id: created.id, p_paid_until: until.toISOString(), p_note: trial + ' gün deneme' });
+          }
+        })
+        .then(function () { closeModal(); toast(name + ' oluşturuldu. Giriş: ' + code + ' / ' + $('nUser').value); loadAll(); })
+        .catch(function (e) { toast(e.message, true); btn.disabled = false; });
+    });
+  }
+
+  function downloadCsv() {
+    var rows = [['Tarih', 'İşletme', 'Paket', 'Ay', 'Dönem başı', 'Dönem sonu', 'Yöntem', 'Tutar', 'Not']].concat(
+      state.payments.map(function (p) {
+        return [dateTime(p.created_at), p.business_name, planName(p.plan_code), p.months, date(p.period_start), date(p.period_end),
+          METHODS[p.method] || p.method, (p.amount_kurus / 100).toFixed(2).replace('.', ','), p.note || ''];
+      }));
+    var csv = '﻿' + rows.map(function (r) {
+      return r.map(function (c) { c = String(c == null ? '' : c); return /[;"\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(';');
+    }).join('\r\n');
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = 'abonelik-odemeleri-' + isoDay(new Date()) + '.csv';
+    a.click();
+  }
+
+  // ------------------------------------------------------------- olaylar
+  document.addEventListener('click', function (ev) {
+    var t = ev.target;
+    if (t.closest('[data-close]') || t.classList.contains('overlay')) { closeModal(); return; }
+    var x;
+    if ((x = t.closest('[data-pay]'))) { ev.stopPropagation(); openPay(x.dataset.pay); return; }
+    if ((x = t.closest('[data-delpay]'))) {
+      if (!confirm('Bu ödeme kaydı silinsin mi? Bitiş tarihi kendiliğinden değişmez; gerekirse işletme ayrıntısından düzeltin.')) return;
+      rpc('admin_delete_payment', { p_payment_id: x.dataset.delpay })
+        .then(function () { toast('Ödeme kaydı silindi'); closeModal(); loadAll(); })
+        .catch(function (e) { toast(e.message, true); });
+      return;
+    }
+    if ((x = t.closest('tr[data-biz]')) && !$('modalRoot').firstChild) { openDetail(x.dataset.biz); return; }
+    if ((x = t.closest('[data-filter]'))) { state.filter = x.dataset.filter; render(); return; }
+    if (t.id === 'newBiz') { openNewBiz(); return; }
+    if (t.id === 'csv') { downloadCsv(); return; }
+    if ((x = t.closest('[data-saveplan]'))) {
+      var code = x.dataset.saveplan;
+      var price = parseKurus(document.querySelector('[data-price="' + code + '"]').value);
+      if (price == null) { toast('Fiyatı yazın (ör. 1500 ya da 1.500,50)', true); return; }
+      rpc('admin_update_plan', { p_code: code, p_price_kurus: price, p_active: document.querySelector('[data-active="' + code + '"]').checked })
+        .then(function () { toast('Paket kaydedildi'); loadAll(); })
+        .catch(function (e) { toast(e.message, true); });
+    }
+  });
+  document.addEventListener('input', function (ev) {
+    if (ev.target.id === 'bizSearch') {
+      state.search = ev.target.value;
+      var pos = ev.target.selectionStart;
+      render();
+      var s = $('bizSearch'); s.focus(); s.setSelectionRange(pos, pos);
+    }
+  });
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') closeModal(); });
+
+  // ------------------------------------------------------------- başlat
+  if (!cfg.supabaseUrl || !cfg.supabaseKey) {
+    document.body.innerHTML = '<div style="padding:40px;font-family:sans-serif">Ayar eksik: sayfa "Yönetim paneli paketle" ile paketlenmemiş.</div>';
+    return;
+  }
+  try { session = JSON.parse(sessionStorage.getItem(SKEY) || 'null'); } catch (e) { session = null; }
+  if (session) showApp(); else showLogin();
+})();
+</script>
+</body>
+</html>

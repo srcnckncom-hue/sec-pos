@@ -677,5 +677,95 @@ select (public.business_report(now() - interval '1 day', now() + interval '1 day
 \endif
 reset role;
 
+-- Toplu ürün yükleme: B patronu kendi işletmesine; yeni kategori + alt kategori,
+-- aynı ad tekrar gelince güncellenir; başka işletmeye yükleyemez.
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+select public.import_menu_items(:'biz_b', jsonb_build_array(
+  jsonb_build_object('category', 'Tatlılar', 'name', 'Sütlaç', 'price_kurus', 9000),
+  jsonb_build_object('category', 'Tatlılar > Şerbetli', 'name', 'Baklava', 'price_kurus', 15000,
+                     'image', 'https://ornek.com/baklava.jpg'),
+  jsonb_build_object('category', 'tatlılar', 'name', 'sütlaç', 'price_kurus', 9500)
+)) as imp \gset
+select (:'imp'::jsonb ->> 'categories_created')::int = 2
+   and (:'imp'::jsonb ->> 'items_created')::int = 2
+   and (:'imp'::jsonb ->> 'items_updated')::int = 1
+   and (select price_kurus from public.menu_items where business_id = :'biz_b' and name = 'Sütlaç') = 9500
+   and (select mc.parent_id is not null from public.menu_items mi join public.menu_categories mc on mc.id = mi.category_id
+         where mi.business_id = :'biz_b' and mi.name = 'Baklava')
+   as toplu_ok \gset
+\if :toplu_ok
+\else
+  \echo 'HATA: toplu ürün yükleme'
+  \echo :imp
+  select 1/0 as test_basarisiz;
+\endif
+\set ON_ERROR_STOP off
+select public.import_menu_items(:'biz_a', '[{"category":"X","name":"Y","price_kurus":100}]'::jsonb);
+\set ON_ERROR_STOP on
+select count(*) = 0 as toplu_yetki_ok from public.menu_items where business_id = :'biz_a' and name = 'Y' \gset
+reset role;
+\if :toplu_yetki_ok
+\else
+  \echo 'HATA: başka işletmeye toplu yükleme'
+  select 1/0 as test_basarisiz;
+\endif
+
+-- Abonelik: admin (Ahmet) paket fiyatı girer, B'ye 3 aylık ödeme işler.
+-- Süresi + 3 gün geçen işletme veriye erişemez; my_subscription yine çalışır.
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+select public.admin_update_plan('quarterly', 150000);
+select public.admin_add_subscription(:'biz_b', 'quarterly', 150000, 'havale', 'test') as pu \gset
+select (:'pu'::timestamptz > now() + interval '88 days') and (:'pu'::timestamptz < now() + interval '93 days') as abone_ok \gset
+\if :abone_ok
+\else
+  \echo 'HATA: abonelik süresi'
+  select 1/0 as test_basarisiz;
+\endif
+select jsonb_array_length(public.admin_business_list()) >= 2
+   and jsonb_array_length(public.admin_payments(:'biz_b')) = 1 as admin_liste_ok \gset
+\if :admin_liste_ok
+\else
+  \echo 'HATA: admin abonelik listesi'
+  select 1/0 as test_basarisiz;
+\endif
+select public.admin_set_paid_until(:'biz_b', now() - interval '4 days', 'süre doldu testi');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+select count(*) = 0 as suresi_dolan_goremez from public.menu_items \gset
+select (public.my_subscription() ->> 'usable')::boolean = false
+   and jsonb_array_length(public.my_subscription() -> 'payments') = 1 as my_sub_ok \gset
+\if :suresi_dolan_goremez
+\else
+  \echo 'HATA: süresi dolan işletme veri görüyor'
+  select 1/0 as test_basarisiz;
+\endif
+\if :my_sub_ok
+\else
+  \echo 'HATA: my_subscription'
+  select 1/0 as test_basarisiz;
+\endif
+-- Ek süre içinde (bitişten 1 gün sonra) çalışır.
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+select public.admin_set_paid_until(:'biz_b', now() - interval '1 day');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+select count(*) > 0 as ek_sure_ok from public.menu_items \gset
+\if :ek_sure_ok
+\else
+  \echo 'HATA: ek süre'
+  select 1/0 as test_basarisiz;
+\endif
+-- Admin olmayan yönetim fonksiyonu çağıramaz.
+\set ON_ERROR_STOP off
+select public.admin_add_subscription(:'biz_b', 'yearly', 0);
+\set ON_ERROR_STOP on
+select count(*) = 1 as admin_yetki_ok from public.subscription_payments \gset
+reset role;
+\if :admin_yetki_ok
+\else
+  \echo 'HATA: admin olmayan abonelik ekledi'
+  select 1/0 as test_basarisiz;
+\endif
+
 select action, entity from public.audit_log order by id;
 \echo 'TÜM TESTLER GEÇTİ'

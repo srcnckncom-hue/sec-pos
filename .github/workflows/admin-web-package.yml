@@ -1,0 +1,44 @@
+# Yönetim panelini (abonelikler) yüklemeye hazır zip yapar.
+# GitHub > Actions > "Yönetim paneli paketle" > Run workflow > Artifacts: Yonetim-Panel-Web
+# Zip içeriği DirectAdmin'de yonetim.scsoftware.com.tr klasörüne yüklenir.
+name: Yönetim paneli paketle
+
+on:
+  workflow_dispatch:
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Ayarı sayfanın içine yaz
+        env:
+          ENV_JSON: ${{ secrets.ENV_JSON }}
+        run: |
+          url=$(printf '%s' "$ENV_JSON" | jq -r '.SUPABASE_URL')
+          key=$(printf '%s' "$ENV_JSON" | jq -r '.SUPABASE_ANON_KEY')
+          if [ -z "$url" ] || [ "$url" = "null" ] || [ -z "$key" ] || [ "$key" = "null" ]; then
+            echo "ENV_JSON içinde SUPABASE_URL / SUPABASE_ANON_KEY yok"; exit 1
+          fi
+          line=$(printf '<script>window.SECPOS_CONFIG = { supabaseUrl: "%s", supabaseKey: "%s" };</script>' "$url" "$key")
+          python3 - "$line" <<'PY'
+          import sys, pathlib
+          p = pathlib.Path("admin-web/index.html")
+          s = p.read_text(encoding="utf-8")
+          assert "<!--SECPOS_CONFIG-->" in s
+          p.write_text(s.replace("<!--SECPOS_CONFIG-->", sys.argv[1]), encoding="utf-8")
+          PY
+          grep -c "SECPOS_CONFIG = {" admin-web/index.html
+
+      - name: Zip
+        run: |
+          cd admin-web
+          zip -r ../Yonetim-Panel-Web.zip . -x '*.md'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Yonetim-Panel-Web
+          path: Yonetim-Panel-Web.zip
+          retention-days: 30

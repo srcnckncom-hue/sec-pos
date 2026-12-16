@@ -7,6 +7,7 @@ import '../../core/theme/app_spacing.dart';
 import '../../core/widgets/async_view.dart';
 import '../../core/widgets/dialogs.dart';
 import '../auth/session.dart';
+import 'bulk_import.dart';
 
 /// SEC POS admin paneli: işletme ekle, patron şifresi ver, askıya al.
 /// Yalnız platform_admins tablosundaki kullanıcılara görünür; tüm işlemler
@@ -96,6 +97,12 @@ class AdminScreen extends ConsumerWidget {
               title: const Text('Şirket adını değiştir'),
               onTap: () => Navigator.of(context).pop('rename'),
             ),
+            ListTile(
+              leading: const Icon(Icons.playlist_add_rounded),
+              title: const Text('Toplu ürün yükle'),
+              subtitle: const Text('CSV: kategori, ürün adı, fiyat, resim'),
+              onTap: () => Navigator.of(context).pop('import'),
+            ),
             for (final owner in business.owners)
               ListTile(
                 leading: const Icon(Icons.key_outlined),
@@ -121,6 +128,15 @@ class AdminScreen extends ConsumerWidget {
       ),
     );
     if (action == null || !context.mounted) return;
+
+    if (action == 'import') {
+      await showAppSheet<void>(
+        context: context,
+        maxWidth: 900,
+        builder: (_) => BulkImportDialog(businessId: business.id, businessName: business.name),
+      );
+      return;
+    }
 
     if (action == 'rename') {
       final name = await nameDialog(

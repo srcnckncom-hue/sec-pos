@@ -12,6 +12,7 @@ import 'campaigns_screen.dart';
 import 'settings_widgets.dart';
 import 'delete_account.dart';
 import 'printers_screen.dart';
+import 'subscription_screen.dart';
 import 'qr_menu_settings_screen.dart';
 import '../management/customer_accounts_screen.dart';
 import '../management/menu_screen.dart';
@@ -46,9 +47,9 @@ void _push(BuildContext context, Widget screen) {
 }
 
 final List<_Item> _items = [
-  const _Item('Aboneliğim', Icons.schedule_rounded),
+  _Item('Aboneliğim', Icons.schedule_rounded, (c, _) => _push(c, const SubscriptionScreen())),
   _Item('İşletme Ayarları', Icons.apartment_rounded, (c, _) => _push(c, const BusinessSettingsScreen())),
-  const _Item('Abonelik Faturaları', Icons.receipt_long_rounded),
+  _Item('Abonelik Faturaları', Icons.receipt_long_rounded, (c, _) => _push(c, const SubscriptionScreen())),
   const _Item('Genel Ayarlar', Icons.notifications_rounded),
   const _Item('Adisyonda Döviz', Icons.currency_exchange_rounded),
   _Item('Yazıcılar', Icons.print_rounded, (c, _) => _push(c, const PrintersScreen())),

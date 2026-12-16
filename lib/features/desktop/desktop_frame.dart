@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/platform/desktop.dart';
 import '../../data/table_calls.dart';
 import '../auth/session.dart';
+import '../settings/subscription_screen.dart';
 import 'desktop_theme.dart';
 
 /// Masaüstü ekran çerçevesi: üst çubuk (geri, SEC POS, bölüm adı, bildirim,
@@ -84,6 +85,7 @@ class DesktopFrame extends ConsumerWidget {
                     ],
                     // Bağlantı, saat, hesap ve kapat en sağda.
                     const Expanded(child: SizedBox()),
+                    const SubscriptionWarningChip(),
                     const _Clock(),
                     const SizedBox(width: 22),
                     if (session != null)
