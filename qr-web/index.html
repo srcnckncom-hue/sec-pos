@@ -195,6 +195,7 @@
       .replace(/ç/g, 'c').replace(/ğ/g, 'g').replace(/ı/g, 'i').replace(/ö/g, 'o').replace(/ş/g, 's').replace(/ü/g, 'u');
   }
   function img(path) {
+    if (path && /^https?:\/\//i.test(path)) return path;
     return path ? cfg.supabaseUrl + '/storage/v1/object/public/menu-images/' + path.split('/').map(encodeURIComponent).join('/') : null;
   }
   function fail(title, text) {
