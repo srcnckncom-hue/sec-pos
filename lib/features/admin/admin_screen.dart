@@ -100,7 +100,7 @@ class AdminScreen extends ConsumerWidget {
             ListTile(
               leading: const Icon(Icons.playlist_add_rounded),
               title: const Text('Toplu ürün yükle'),
-              subtitle: const Text('CSV: kategori, ürün adı, fiyat, resim'),
+              subtitle: const Text('Excel ya da CSV: kategori, ürün adı, fiyat, resim, stok'),
               onTap: () => Navigator.of(context).pop('import'),
             ),
             for (final owner in business.owners)

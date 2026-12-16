@@ -175,10 +175,137 @@ List<ImportRow> rowsFromCsv(List<List<String>> table) {
   ];
 }
 
-const _template = '﻿kategori;ürün adı;ürün fiyatı;resim\r\n'
-    'Sıcak İçecekler;Çay;25;\r\n'
-    'Sıcak İçecekler;Türk Kahvesi;60;turk-kahvesi.jpg\r\n'
-    'Tatlılar > Sütlü;Sütlaç;90,50;https://ornek.com/sutlac.jpg\r\n';
+const _template = '\uFEFFkategori;ürün adı;ürün fiyatı;resim;stok\r\n'
+    'Sıcak İçecekler;Çay;25;;\r\n'
+    'Sıcak İçecekler;Türk Kahvesi;60;turk-kahvesi.jpg;\r\n'
+    'Tatlılar > Sütlü;Sütlaç;90,50;https://ornek.com/sutlac.jpg;0\r\n';
+
+// ------------------------------------------------------------- Excel (.xlsx)
+
+/// .xlsx dosyasının ilk sayfasını satır/sütun olarak okur (paket gerektirmez:
+/// xlsx bir zip; içindeki XML'ler dart:io ile açılır).
+List<List<String>> readXlsx(Uint8List bytes) {
+  final files = _unzip(
+    bytes,
+    (n) =>
+        n == 'xl/sharedStrings.xml' ||
+        n == 'xl/workbook.xml' ||
+        n == 'xl/_rels/workbook.xml.rels' ||
+        n.startsWith('xl/worksheets/sheet'),
+  );
+  // İlk sayfanın dosyası (workbook → ilişkiler); bulunamazsa sheet1.xml.
+  var sheetPath = 'xl/worksheets/sheet1.xml';
+  final rid = RegExp(r'<sheet\b[^>]*\br:id="([^"]+)"').firstMatch(files['xl/workbook.xml'] ?? '')?.group(1);
+  if (rid != null) {
+    final rels = files['xl/_rels/workbook.xml.rels'] ?? '';
+    for (final m in RegExp(r'<Relationship\b[^>]*>').allMatches(rels)) {
+      final tag = m.group(0)!;
+      if (tag.contains('Id="$rid"')) {
+        final target = RegExp(r'Target="([^"]+)"').firstMatch(tag)?.group(1);
+        if (target != null) sheetPath = target.startsWith('/') ? target.substring(1) : 'xl/$target';
+      }
+    }
+  }
+  final sheet = files[sheetPath] ?? files['xl/worksheets/sheet1.xml'];
+  if (sheet == null) throw const FormatException('Excel dosyasında sayfa bulunamadı');
+
+  final shared = <String>[
+    for (final si in RegExp(r'<si>(.*?)</si>', dotAll: true).allMatches(files['xl/sharedStrings.xml'] ?? ''))
+      RegExp(r'<t[^>]*>(.*?)</t>', dotAll: true).allMatches(si.group(1)!).map((t) => _xml(t.group(1)!)).join(),
+  ];
+
+  final rows = <List<String>>[];
+  for (final row in RegExp(r'<row\b[^>]*>(.*?)</row>', dotAll: true).allMatches(sheet)) {
+    final cells = <int, String>{};
+    for (final c in RegExp(r'<c\b([^>]*?)(?:/>|>(.*?)</c>)', dotAll: true).allMatches(row.group(1)!)) {
+      final attrs = c.group(1)!;
+      final body = c.group(2) ?? '';
+      final ref = RegExp(r'\br="([A-Z]+)\d+"').firstMatch(attrs)?.group(1);
+      final type = RegExp(r'\bt="([^"]+)"').firstMatch(attrs)?.group(1);
+      var value = '';
+      if (type == 'inlineStr') {
+        value = RegExp(r'<t[^>]*>(.*?)</t>', dotAll: true).allMatches(body).map((t) => _xml(t.group(1)!)).join();
+      } else {
+        final v = RegExp(r'<v>(.*?)</v>', dotAll: true).firstMatch(body)?.group(1);
+        if (v != null) {
+          if (type == 's') {
+            final i = int.tryParse(v);
+            value = i != null && i < shared.length ? shared[i] : '';
+          } else if (type == null || type == 'n') {
+            final d = double.tryParse(v);
+            value = d == null ? v : (d == d.roundToDouble() ? d.toInt().toString() : d.toStringAsFixed(2));
+          } else {
+            value = _xml(v);
+          }
+        }
+      }
+      final col = ref == null ? cells.length : _colIndex(ref);
+      cells[col] = value;
+    }
+    if (cells.isEmpty) continue;
+    final width = cells.keys.reduce((a, b) => a > b ? a : b) + 1;
+    final list = [for (var i = 0; i < width; i++) (cells[i] ?? '').trim()];
+    if (list.any((v) => v.isNotEmpty)) rows.add(list);
+  }
+  return rows;
+}
+
+int _colIndex(String letters) {
+  var n = 0;
+  for (final u in letters.codeUnits) {
+    n = n * 26 + (u - 64);
+  }
+  return n - 1;
+}
+
+String _xml(String s) => s
+    .replaceAllMapped(RegExp(r'&#(x?)([0-9a-fA-F]+);'),
+        (m) => String.fromCharCode(int.parse(m.group(2)!, radix: m.group(1)!.isEmpty ? 10 : 16)))
+    .replaceAll('&lt;', '<')
+    .replaceAll('&gt;', '>')
+    .replaceAll('&quot;', '"')
+    .replaceAll('&apos;', "'")
+    .replaceAll('&amp;', '&');
+
+/// Zip içinden istenen dosyaları metin olarak çıkarır (saklı ya da deflate).
+Map<String, String> _unzip(Uint8List b, bool Function(String name) want) {
+  final bd = ByteData.sublistView(b);
+  var eocd = -1;
+  for (var i = b.length - 22; i >= 0 && i >= b.length - 65557; i--) {
+    if (bd.getUint32(i, Endian.little) == 0x06054b50) {
+      eocd = i;
+      break;
+    }
+  }
+  if (eocd < 0) throw const FormatException('Excel dosyası okunamadı');
+  final count = bd.getUint16(eocd + 10, Endian.little);
+  var p = bd.getUint32(eocd + 16, Endian.little);
+  final out = <String, String>{};
+  for (var k = 0; k < count; k++) {
+    if (bd.getUint32(p, Endian.little) != 0x02014b50) break;
+    final method = bd.getUint16(p + 10, Endian.little);
+    final size = bd.getUint32(p + 20, Endian.little);
+    final nameLen = bd.getUint16(p + 28, Endian.little);
+    final extraLen = bd.getUint16(p + 30, Endian.little);
+    final commentLen = bd.getUint16(p + 32, Endian.little);
+    final local = bd.getUint32(p + 42, Endian.little);
+    final name = utf8.decode(b.sublist(p + 46, p + 46 + nameLen));
+    p += 46 + nameLen + extraLen + commentLen;
+    if (!want(name)) continue;
+    final start = local + 30 + bd.getUint16(local + 26, Endian.little) + bd.getUint16(local + 28, Endian.little);
+    final data = b.sublist(start, start + size);
+    final List<int> raw;
+    if (method == 0) {
+      raw = data;
+    } else if (method == 8) {
+      raw = ZLibDecoder(raw: true).convert(data);
+    } else {
+      throw const FormatException('Excel dosyası desteklenmeyen biçimde sıkıştırılmış');
+    }
+    out[name] = utf8.decode(raw, allowMalformed: true);
+  }
+  return out;
+}
 
 // ------------------------------------------------------------------ pencere
 
@@ -204,11 +331,19 @@ class _BulkImportDialogState extends State<BulkImportDialog> {
 
   Future<void> _pickFile() async {
     final file = await openFile(acceptedTypeGroups: const [
-      XTypeGroup(label: 'CSV', extensions: ['csv', 'txt']),
+      XTypeGroup(label: 'Excel ya da CSV', extensions: ['xlsx', 'csv', 'txt']),
     ]);
     if (file == null) return;
     final bytes = await file.readAsBytes();
-    final rows = rowsFromCsv(parseCsv(decodeCsvBytes(bytes)));
+    final List<ImportRow> rows;
+    try {
+      rows = rowsFromCsv(
+        file.name.toLowerCase().endsWith('.xlsx') ? readXlsx(bytes) : parseCsv(decodeCsvBytes(bytes)),
+      );
+    } on FormatException catch (e) {
+      if (mounted) showMessage(context, e.message);
+      return;
+    }
     if (!mounted) return;
     setState(() {
       _rows = rows;
@@ -279,6 +414,7 @@ class _BulkImportDialogState extends State<BulkImportDialog> {
           'name': r.name.trim(),
           'price_kurus': r.priceKurus,
           'image': image,
+          'stock': r.stock,
         });
       }
       setState(() => _progress = 'Ürünler kaydediliyor…');
@@ -315,7 +451,8 @@ class _BulkImportDialogState extends State<BulkImportDialog> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const Text(
-            'CSV dosyası: kategori; ürün adı; ürün fiyatı; resim. Excel\'de "Farklı Kaydet > CSV" ile kaydedin. '
+            'Excel (.xlsx) ya da CSV dosyası: kategori, ürün adı, ürün fiyatı, resim, stok (isteğe bağlı). '
+            'Stok yazılırsa (ör. 0) stok takibi açılır. '
             'Alt kategori için "Tatlılar > Sütlü" yazın. Resim sütununa internet adresi ya da dosya adı '
             '(ör. cay.jpg) yazılabilir; dosya adı için resim klasörünü seçin. '
             'Aynı kategoride aynı adlı ürün varsa fiyatı güncellenir.',
@@ -402,6 +539,11 @@ class _RowTile extends StatelessWidget {
           SizedBox(width: 34, child: Text('${row.line}', style: const TextStyle(fontSize: 11, color: AppColors.muted))),
           Expanded(flex: 3, child: Text(row.category, style: small, overflow: TextOverflow.ellipsis)),
           Expanded(flex: 4, child: Text(row.name, style: small, overflow: TextOverflow.ellipsis)),
+          SizedBox(
+            width: 56,
+            child: Text(row.stockText.isEmpty ? '' : 'stok ${row.stockText}',
+                textAlign: TextAlign.right, style: const TextStyle(fontSize: 11, color: AppColors.muted)),
+          ),
           SizedBox(
             width: 90,
             child: Text(

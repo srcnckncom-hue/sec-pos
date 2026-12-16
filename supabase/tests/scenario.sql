@@ -767,5 +767,17 @@ reset role;
   select 1/0 as test_basarisiz;
 \endif
 
+-- Toplu yükleme stok sütunu: stok 0 → takip açık, stok 0.
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+select public.import_menu_items(:'biz_b', '[{"category":"Biralar","name":"Efes 50","price_kurus":15000,"stock":0}]'::jsonb);
+reset role;
+select track_stock and stock_qty = 0 as stok_ok from public.menu_items where business_id = :'biz_b' and name = 'Efes 50' \gset
+\if :stok_ok
+\else
+  \echo 'HATA: toplu yükleme stok'
+  select 1/0 as test_basarisiz;
+\endif
+
 select action, entity from public.audit_log order by id;
 \echo 'TÜM TESTLER GEÇTİ'
