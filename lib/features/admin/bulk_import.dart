@@ -13,20 +13,32 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/widgets/dialogs.dart';
 
-/// Toplu ürün yükleme (admin paneli). Dosya: CSV (Excel'de "Farklı Kaydet >
-/// CSV"). Sütunlar: kategori; ürün adı; ürün fiyatı; resim.
+/// Toplu ürün yükleme (admin paneli). Dosya: Excel (.xlsx, ilk sayfa) ya da
+/// CSV. Sütunlar: kategori; ürün adı; ürün fiyatı; resim; stok (isteğe bağlı).
+/// - Stok yazılırsa ürünün stok takibi açılır ve stok o sayı olur (ör. 0).
 /// - Kategori "Tatlılar > Şerbetli" yazılırsa alt kategori açılır.
 /// - Resim: http(s) adresi ya da dosya adı (seçilen resim klasöründen yüklenir).
 /// - Aynı kategoride aynı adlı ürün varsa fiyatı güncellenir.
 
 class ImportRow {
-  ImportRow({required this.line, required this.category, required this.name, required this.priceText, this.image});
+  ImportRow({
+    required this.line,
+    required this.category,
+    required this.name,
+    required this.priceText,
+    this.image,
+    this.stockText = '',
+  });
 
   final int line;
   final String category;
   final String name;
   final String priceText;
   final String? image;
+  final String stockText;
+
+  /// Boş: stoka dokunulmaz. Sayı: stok takibi açık, stok bu sayı.
+  int? get stock => stockText.trim().isEmpty ? null : int.tryParse(stockText.trim().split(RegExp('[.,]')).first);
 
   int? get priceKurus => parseKurus(priceText);
 
@@ -37,6 +49,7 @@ class ImportRow {
     if (name.trim().isEmpty) return 'Ürün adı boş';
     if (name.trim().length > 120) return 'Ürün adı çok uzun';
     if (priceKurus == null) return 'Fiyat hatalı ($priceText)';
+    if (stockText.trim().isNotEmpty && stock == null) return 'Stok hatalı ($stockText)';
     return null;
   }
 
@@ -139,10 +152,12 @@ String _key(String s) => s
 /// Başlık satırı varsa sütunları adından bulur; yoksa sıra: kategori, ad, fiyat, resim.
 List<ImportRow> rowsFromCsv(List<List<String>> table) {
   if (table.isEmpty) return const [];
-  int? cat, name, price, image;
+  int? cat, name, price, image, stock;
   final header = [for (final h in table.first) _key(h)];
   for (var i = 0; i < header.length; i++) {
     final h = header[i];
+    // "CategoryId" gibi kimlik sütunları atlanır.
+    if (h.endsWith('id')) continue;
     if (cat == null && (h.contains('kategori') || h.contains('category'))) {
       cat = i;
     } else if (price == null && (h.contains('fiyat') || h.contains('price'))) {
@@ -150,6 +165,8 @@ List<ImportRow> rowsFromCsv(List<List<String>> table) {
     } else if (image == null &&
         (h.contains('resim') || h.contains('image') || h.contains('gorsel') || h.contains('foto'))) {
       image = i;
+    } else if (stock == null && (h.contains('stok') || h.contains('stock'))) {
+      stock = i;
     } else if (name == null && (h.contains('urun') || h == 'ad' || h.contains('name') || h.contains('adi'))) {
       name = i;
     }
@@ -171,6 +188,7 @@ List<ImportRow> rowsFromCsv(List<List<String>> table) {
         name: at(table[i], name),
         priceText: at(table[i], price),
         image: at(table[i], image).isEmpty ? null : at(table[i], image),
+        stockText: at(table[i], stock),
       ),
   ];
 }
