@@ -6,6 +6,7 @@ import '../../core/widgets/dialogs.dart';
 import '../../data/settings_data.dart';
 import '../auth/session.dart';
 import '../management/qr_codes_screen.dart';
+import '../management/qr_visibility_screen.dart';
 import 'settings_widgets.dart';
 
 /// QR menü ayarları: müşterinin QR'dan sipariş vermesi ve garson çağırması
@@ -147,6 +148,16 @@ class _QrMenuSettingsFormState extends ConsumerState<_QrMenuSettingsForm> {
           title: 'QR kodları',
           icon: Icons.download_rounded,
           children: [
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.checklist_rounded),
+              title: const Text('QR menü içeriği'),
+              subtitle: const Text('Hangi kategori ve ürünler QR menüde görünsün'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const QrVisibilityScreen()),
+              ),
+            ),
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.qr_code_2_rounded),

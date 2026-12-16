@@ -779,5 +779,47 @@ select track_stock and stock_qty = 0 as stok_ok from public.menu_items where bus
   select 1/0 as test_basarisiz;
 \endif
 
+-- QR görünürlük: Çay'ın kategorisi gizlenince QR menüde ve QR siparişte yok;
+-- adisyon (personel) tarafında görünür. Geri açılınca döner.
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+select public.set_qr_visibility(array[:'b_cat']::uuid[], null, false);
+select count(*) > 0 as personel_gorur from public.menu_items where id = :'b_cay' \gset
+reset role;
+select not exists (select 1 from jsonb_array_elements(public.public_menu(:'b_code') -> 'items') e
+                    where e ->> 'id' = :'b_cay')
+   and not exists (select 1 from jsonb_array_elements(public.public_menu(:'b_code') -> 'categories') e
+                    where e ->> 'id' = :'b_cat') as qr_gizli_ok \gset
+\if :qr_gizli_ok
+\else
+  \echo 'HATA: gizli kategori QR menüde görünüyor'
+  select 1/0 as test_basarisiz;
+\endif
+\if :personel_gorur
+\else
+  \echo 'HATA: gizli ürünü personel görmüyor'
+  select 1/0 as test_basarisiz;
+\endif
+\set ON_ERROR_STOP off
+select public.qr_order(:'b_code', :'yeni_qr', jsonb_build_array(jsonb_build_object('menu_item_id', :'b_cay', 'quantity', 1)), 'gizli');
+\set ON_ERROR_STOP on
+select count(*) = 0 as qr_gizli_siparis_ok from public.table_calls where note = 'gizli' \gset
+\if :qr_gizli_siparis_ok
+\else
+  \echo 'HATA: gizli ürün QR ile sipariş edildi'
+  select 1/0 as test_basarisiz;
+\endif
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+select public.set_qr_visibility(array[:'b_cat']::uuid[], array[:'b_cay']::uuid[], true);
+reset role;
+select exists (select 1 from jsonb_array_elements(public.public_menu(:'b_code') -> 'items') e
+                where e ->> 'id' = :'b_cay') as qr_geri_ok \gset
+\if :qr_geri_ok
+\else
+  \echo 'HATA: QR görünürlüğü geri açılmadı'
+  select 1/0 as test_basarisiz;
+\endif
+
 select action, entity from public.audit_log order by id;
 \echo 'TÜM TESTLER GEÇTİ'

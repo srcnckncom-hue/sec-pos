@@ -344,6 +344,9 @@ class _BulkImportDialogState extends State<BulkImportDialog> {
   bool _busy = false;
   String? _progress;
 
+  /// Yeni yüklenen ürün ve kategoriler QR menüde görünsün mü?
+  bool _showInQr = false;
+
   int get _errorCount => _rows.where((r) => r.error(imageDir: _imageDir) != null).length;
   int get _validCount => _rows.length - _errorCount;
 
@@ -433,6 +436,7 @@ class _BulkImportDialogState extends State<BulkImportDialog> {
           'price_kurus': r.priceKurus,
           'image': image,
           'stock': r.stock,
+          'show_in_qr': _showInQr,
         });
       }
       setState(() => _progress = 'Ürünler kaydediliyor…');
@@ -498,6 +502,18 @@ class _BulkImportDialogState extends State<BulkImportDialog> {
                 label: const Text('Örnek şablon'),
               ),
             ],
+          ),
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            value: _showInQr,
+            onChanged: _busy ? null : (v) => setState(() => _showInQr = v ?? false),
+            title: const Text('Yeni ürünler QR menüde görünsün', style: TextStyle(fontSize: 13)),
+            subtitle: const Text(
+              'İşaretli değilse ürünler yalnız adisyonda görünür; QR menüye Ürünler > QR Menü İçeriği\'nden '
+              'istediğiniz kategori ve ürünleri açarsınız.',
+              style: TextStyle(fontSize: 11),
+            ),
           ),
           if (_rows.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.md),

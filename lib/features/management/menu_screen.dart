@@ -15,6 +15,7 @@ import '../../data/providers.dart';
 import '../auth/session.dart';
 import '../../core/widgets/stock_badge.dart';
 import '../../data/settings_data.dart';
+import 'qr_visibility_screen.dart';
 
 // Siparişin mutfağa/bara yönlendirilmesi burada sorulmaz; yazıcı ayarlarından
 // (Ayarlar > Yazıcılar > Kategoriye göre yazıcı) belirlenir.
@@ -373,6 +374,13 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
                               categoryId: defaultCategory,
                               existingCount: items.length,
                             ),
+                  ),
+                  _ActionTile(
+                    icon: Icons.qr_code_2_rounded,
+                    label: 'QR Menü İçeriği',
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(builder: (_) => const QrVisibilityScreen()),
+                    ),
                   ),
                   _ActionTile(
                     icon: Icons.category_outlined,
@@ -793,6 +801,7 @@ class _ProductRow extends StatelessWidget {
         subtitle: Text([
           formatKurus(item.priceKurus),
           if (item.hotelPriceKurus != null) 'Otel ${formatKurus(item.hotelPriceKurus!)}',
+          if (!item.showInQr) 'QR menüde yok',
           if (!item.available) 'Satışta değil',
           if (item.trackStock) 'Stok ${item.stockQty}',
         ].join(' · ')),

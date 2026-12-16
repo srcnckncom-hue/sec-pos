@@ -157,6 +157,7 @@ class MenuCategory {
     required this.sortOrder,
     this.parentId,
     this.imagePath,
+    this.showInQr = true,
   });
 
   factory MenuCategory.fromRow(DbRow row) => MenuCategory(
@@ -166,6 +167,7 @@ class MenuCategory {
         sortOrder: _int(row['sort_order']),
         parentId: row['parent_id'] as String?,
         imagePath: row['image_path'] as String?,
+        showInQr: row['show_in_qr'] as bool? ?? true,
       );
 
   final String id;
@@ -178,6 +180,9 @@ class MenuCategory {
 
   /// Fotoğrafın depo yolu (menu-images kovasında).
   final String? imagePath;
+
+  /// QR menüde görünür mü (gizliyse içindekiler de görünmez).
+  final bool showInQr;
 }
 
 class MenuItem {
@@ -194,6 +199,7 @@ class MenuItem {
     this.trackStock = false,
     this.stockQty = 0,
     this.hotelPriceKurus,
+    this.showInQr = true,
   });
 
   factory MenuItem.fromRow(DbRow row) => MenuItem(
@@ -209,6 +215,7 @@ class MenuItem {
         trackStock: row['track_stock'] as bool? ?? false,
         stockQty: _int(row['stock_qty']),
         hotelPriceKurus: (row['hotel_price_kurus'] as num?)?.toInt(),
+        showInQr: row['show_in_qr'] as bool? ?? true,
       );
 
   final String id;
@@ -227,6 +234,9 @@ class MenuItem {
 
   /// Otel müşterisine özel fiyat (isteğe bağlı). Null: normal fiyat.
   final int? hotelPriceKurus;
+
+  /// QR menüde görünür mü (kategorisi de görünür olmalı).
+  final bool showInQr;
 }
 
 class PaymentMethod {

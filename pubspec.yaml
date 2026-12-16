@@ -2,7 +2,7 @@ name: sec_pos
 description: "SEC POS: kafe ve restoranlar için QR menü, garson çağırma ve adisyon."
 publish_to: "none"
 
-version: 0.18.1+22
+version: 0.19.0+23
 
 environment:
   sdk: ^3.9.0
